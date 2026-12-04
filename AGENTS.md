@@ -12,6 +12,7 @@ reasoning behind the design. Read both before changing auth or service code.
 npm run dev              # tsx watch src/main.ts (needs .env; see .env.example)
 npm run build && npm start
 npm run typecheck
+npm test                 # node:test suite (config, OAuth epochs, ProcessPool races, /mcp)
 docker compose up -d --build        # local container; k8s: deploy/deployment.yml + secret.yml (bring your own Redis + ingress)
 # CI: .github/workflows/docker.yml = typecheck + test + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main -> :main, :sha-*, :<major>.<minor>, :latest; v* tags -> semver + :latest)
 # Updates: renovate.json (Mend Renovate for @infomaniak/mcp-server-*, npm deps, Dockerfile, Actions) + .github/workflows/update-upstream.yml (manual workflow_dispatch)

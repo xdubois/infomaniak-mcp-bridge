@@ -8,6 +8,11 @@ export interface User {
     /** Infomaniak API token, AES-GCM encrypted (see crypto.ts). Absent until enrolled. */
     apiTokenEnc?: string;
     enrolledAt?: number;
+    /**
+     * Random generation identifier set on enrolment; tokens issued under a prior epoch are
+     * rejected after /auth/forget even if the user later re-enrols a new API token.
+     */
+    epoch?: string;
 }
 
 /** An Infomaniak sign-in in progress, keyed by the OIDC `state`. */
@@ -41,6 +46,7 @@ export type Pending = PendingAuthorize | PendingForget;
 export interface CodeRecord {
     clientId: string;
     userId: string;
+    userEpoch?: string;
     redirectUri: string;
     codeChallenge: string;
     scopes: string[];
@@ -51,6 +57,7 @@ export interface TokenRecord {
     kind: "access" | "refresh" | "rotated";
     clientId: string;
     userId: string;
+    userEpoch?: string;
     scopes: string[];
     resource?: string;
     /** Unix seconds. */
@@ -83,6 +90,7 @@ export class Repo {
     delPending = (id: string) => this.store.del(NS.pending, id);
 
     getCode = (hash: string) => this.store.get<CodeRecord>(NS.code, hash);
+    takeCode = (hash: string) => this.store.take<CodeRecord>(NS.code, hash);
     putCode = (hash: string, c: CodeRecord, ttl: number) => this.store.set(NS.code, hash, c, ttl);
     delCode = (hash: string) => this.store.del(NS.code, hash);
 

@@ -51,6 +51,7 @@ spec:
       labels:
         app: infomaniak-mcp-bridge
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000                      # the image's `node` user

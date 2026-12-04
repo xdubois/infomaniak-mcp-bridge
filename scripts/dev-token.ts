@@ -18,10 +18,11 @@ if (process.argv[2] === "--remove") {
     console.error("removed dev-local user (its access tokens expire on their own)");
 } else {
     const apiToken = process.argv[2] ?? "dummy-api-token";
-    await repo.putUser({id: USER_ID, email: "dev@localhost", apiTokenEnc: encrypt(apiToken, cfg.encryptionKey), enrolledAt: Date.now()});
+    const epoch = randomToken(16);
+    await repo.putUser({id: USER_ID, email: "dev@localhost", apiTokenEnc: encrypt(apiToken, cfg.encryptionKey), enrolledAt: Date.now(), epoch});
     const access = randomToken(32);
     const now = Math.floor(Date.now() / 1000);
-    await repo.putToken(sha256(access), {kind: "access", clientId: "dev", userId: USER_ID, scopes: [], expiresAt: now + 3600}, 3600);
+    await repo.putToken(sha256(access), {kind: "access", clientId: "dev", userId: USER_ID, userEpoch: epoch, scopes: [], expiresAt: now + 3600}, 3600);
     console.log(access);
 }
 await store.close();

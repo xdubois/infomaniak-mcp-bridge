@@ -8,7 +8,7 @@ import type {BridgeAuthProvider} from "./auth/provider.js";
 import type {Config} from "./config.js";
 import {decrypt} from "./crypto.js";
 import {errorMessage} from "./infomaniak/api.js";
-import type {ProcessPool} from "./services/pool.js";
+import type {PooledServer, ProcessPool} from "./services/pool.js";
 import type {Service} from "./services/registry.js";
 import type {Repo} from "./store/repo.js";
 
@@ -87,10 +87,18 @@ export function mcpRouter({cfg, repo, provider, services, pool, version}: Deps):
                 services.map(async (s) => (await pool.listTools(await upstream(s))).map((t) => applyPolicy(s, t))),
             );
             const tools: Tool[] = [];
+            let fulfilled = 0;
             lists.forEach((l, i) => {
-                if (l.status === "fulfilled") tools.push(...l.value);
-                else console.error(`[mcp] tools/list from ${services[i].name} failed for user ${user.id}: ${errorMessage(l.reason)}`);
+                if (l.status === "fulfilled") {
+                    fulfilled++;
+                    tools.push(...l.value);
+                } else {
+                    console.error(`[mcp] tools/list from ${services[i].name} failed for user ${user.id}: ${errorMessage(l.reason)}`);
+                }
             });
+            if (services.length > 0 && fulfilled === 0) {
+                throw new Error("All upstream Infomaniak MCP services failed to list tools");
+            }
             return {tools};
         });
 
@@ -112,12 +120,15 @@ export function mcpRouter({cfg, repo, provider, services, pool, version}: Deps):
                 audit("rejected", "policy");
                 return errorResult(violation);
             }
+            let entry: PooledServer | undefined;
             try {
-                const entry = await upstream(service);
+                entry = await upstream(service);
                 const result = (await entry.client.callTool({name, arguments: args ?? {}}, undefined, {timeout: UPSTREAM_TIMEOUT_MS})) as CallToolResult;
                 audit(result.isError ? "error" : "ok");
                 return result;
             } catch (e) {
+                // Evict wedged/broken upstream process so the next call respawns a healthy one.
+                if (entry) void pool.evict(entry.key);
                 audit("error", errorMessage(e));
                 throw e;
             }
@@ -138,7 +149,7 @@ export function mcpRouter({cfg, repo, provider, services, pool, version}: Deps):
     });
 
     const methodNotAllowed = (_req: Request, res: Response) => {
-        res.status(405).json({jsonrpc: "2.0", error: {code: -32000, message: "Method not allowed."}, id: null});
+        res.set("Allow", "POST").status(405).json({jsonrpc: "2.0", error: {code: -32000, message: "Method not allowed."}, id: null});
     };
     r.get(MCP_PATH, methodNotAllowed);
     r.delete(MCP_PATH, methodNotAllowed);

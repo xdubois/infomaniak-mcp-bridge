@@ -94,12 +94,13 @@ export const ALL_SERVICES: Readonly<Record<string, Service>> = {mail, calendar, 
 
 /** Enabled services, checked against the environment for the settings they need. */
 export function resolveServices(names: string[], env: NodeJS.ProcessEnv = process.env): Service[] {
-    const unknown = names.filter((n) => !(n in ALL_SERVICES));
+    const unique = [...new Set(names)];
+    const unknown = unique.filter((n) => !(n in ALL_SERVICES));
     if (unknown.length) {
         throw new Error(`Unknown ENABLED_SERVICES: ${unknown.join(", ")} (known: ${Object.keys(ALL_SERVICES).join(", ")})`);
     }
-    if (!names.length) throw new Error("ENABLED_SERVICES must name at least one service");
-    const services = names.map((n) => ALL_SERVICES[n]);
+    if (!unique.length) throw new Error("ENABLED_SERVICES must name at least one service");
+    const services = unique.map((n) => ALL_SERVICES[n]);
     for (const s of services) {
         const missing = (s.requiredEnv ?? []).filter((v) => !env[v]);
         if (missing.length) throw new Error(`Service "${s.name}" needs ${missing.join(", ")} in the environment`);

@@ -54,10 +54,15 @@ export async function apiProbe(url: string, apiToken: string): Promise<void> {
         headers: {Authorization: `Bearer ${apiToken}`, Accept: "application/json"},
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    const body = (await res.json().catch(() => ({}))) as Envelope<unknown> & {message?: string};
-    if (res.ok && body.result !== "error") return;
+    let parsed = true;
+    const body = (await res.json().catch(() => {
+        parsed = false;
+        return {};
+    })) as Envelope<unknown> & {message?: string};
+    if (res.ok && parsed && body.result !== "error") return;
     const err = body.error ?? {};
-    throw new InfomaniakApiError(res.status, err.code ?? "http_error", err.description ?? body.message ?? `HTTP ${res.status}`, err.context?.scopes);
+    const detail = err.description ?? body.message ?? (res.ok && !parsed ? "unexpected non-JSON response" : `HTTP ${res.status}`);
+    throw new InfomaniakApiError(res.status, err.code ?? "http_error", detail, err.context?.scopes);
 }
 
 /** GET /2/profile — needs the `user_info` scope; doubles as "is this API token valid, and whose is it". */

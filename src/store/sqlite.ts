@@ -13,6 +13,7 @@ export class SqliteStore implements Store {
     private readonly setStmt: StatementSync;
     private readonly delStmt: StatementSync;
     private readonly purgeStmt: StatementSync;
+    private readonly pingStmt: StatementSync;
     private readonly purgeTimer: NodeJS.Timeout;
 
     constructor(file: string) {
@@ -20,6 +21,7 @@ export class SqliteStore implements Store {
         this.db = new DatabaseSync(file);
         this.db.exec(`
             PRAGMA journal_mode = WAL;
+            PRAGMA busy_timeout = 5000;
             CREATE TABLE IF NOT EXISTS records (
                 ns TEXT NOT NULL,
                 id TEXT NOT NULL,
@@ -33,6 +35,7 @@ export class SqliteStore implements Store {
         this.setStmt = this.db.prepare("INSERT OR REPLACE INTO records (ns, id, data, expires_at) VALUES (?, ?, ?, ?)");
         this.delStmt = this.db.prepare("DELETE FROM records WHERE ns = ? AND id = ?");
         this.purgeStmt = this.db.prepare("DELETE FROM records WHERE expires_at IS NOT NULL AND expires_at <= ?");
+        this.pingStmt = this.db.prepare("SELECT 1");
         this.purgeTimer = setInterval(() => this.purge(), 10 * 60 * 1000);
         this.purgeTimer.unref();
         this.purge();
@@ -48,12 +51,29 @@ export class SqliteStore implements Store {
         return JSON.parse(row.data) as T;
     }
 
+    async take<T>(ns: string, id: string): Promise<T | undefined> {
+        const row = this.getStmt.get(ns, id) as {data: string; expires_at: number | null} | undefined;
+        if (!row) return undefined;
+        this.delStmt.run(ns, id);
+        if (row.expires_at !== null && row.expires_at <= nowSec()) return undefined;
+        return JSON.parse(row.data) as T;
+    }
+
     async set<T>(ns: string, id: string, value: T, ttlSeconds?: number): Promise<void> {
-        this.setStmt.run(ns, id, JSON.stringify(value), ttlSeconds ? nowSec() + ttlSeconds : null);
+        if (ttlSeconds !== undefined && ttlSeconds <= 0) {
+            this.delStmt.run(ns, id);
+            return;
+        }
+        const expiresAt = ttlSeconds !== undefined ? nowSec() + Math.ceil(ttlSeconds) : null;
+        this.setStmt.run(ns, id, JSON.stringify(value), expiresAt);
     }
 
     async del(ns: string, id: string): Promise<void> {
         this.delStmt.run(ns, id);
+    }
+
+    async ping(): Promise<void> {
+        this.pingStmt.get();
     }
 
     purge(): void {

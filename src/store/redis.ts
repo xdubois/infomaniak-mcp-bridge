@@ -32,15 +32,28 @@ export class RedisStore implements Store {
         return v == null ? undefined : (JSON.parse(v) as T);
     }
 
+    async take<T>(ns: string, id: string): Promise<T | undefined> {
+        const v = await this.client.getDel(this.key(ns, id));
+        return v == null ? undefined : (JSON.parse(v) as T);
+    }
+
     async set<T>(ns: string, id: string, value: T, ttlSeconds?: number): Promise<void> {
         const key = this.key(ns, id);
+        if (ttlSeconds !== undefined && ttlSeconds <= 0) {
+            await this.client.del(key);
+            return;
+        }
         const json = JSON.stringify(value);
-        if (ttlSeconds) await this.client.setEx(key, ttlSeconds, json);
+        if (ttlSeconds !== undefined) await this.client.setEx(key, Math.ceil(ttlSeconds), json);
         else await this.client.set(key, json);
     }
 
     async del(ns: string, id: string): Promise<void> {
         await this.client.del(this.key(ns, id));
+    }
+
+    async ping(): Promise<void> {
+        await this.client.ping();
     }
 
     async close(): Promise<void> {

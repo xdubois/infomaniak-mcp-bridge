@@ -1,11 +1,11 @@
-import {Router} from "express";
+import {Router, type RequestHandler, type Response} from "express";
 import type {Config} from "../config.js";
 import {decrypt, encrypt, randomToken, s256Challenge} from "../crypto.js";
 import {errorMessage, fetchProfile, InfomaniakApiError} from "../infomaniak/api.js";
 import type {InfomaniakOidc} from "../infomaniak/oidc.js";
 import {probeService, requiredScopes, type Service} from "../services/registry.js";
 import type {PendingAuthorize, PendingForget, Repo, User} from "../store/repo.js";
-import {consentPage, enrolPage, errorPage, forgottenPage} from "./html.js";
+import {consentPage, enrolPage, errorPage, forgetConfirmPage, forgottenPage} from "./html.js";
 import {PENDING_TTL, type BridgeAuthProvider} from "./provider.js";
 
 interface Deps {
@@ -14,9 +14,47 @@ interface Deps {
     oidc: InfomaniakOidc;
     provider: BridgeAuthProvider;
     services: Service[];
+    onUserEvict?: (userId: string) => Promise<void>;
 }
 
-const EXPIRED_HINT = "Go back to Claude and start the connection again.";
+const EXPIRED_HINT = "Go back to your MCP client and start the connection again.";
+
+/** Security headers for auth HTML pages (prevents clickjacking on consent, proxy caching, and referrer leaks). */
+export const AUTH_SECURITY_HEADERS: Readonly<Record<string, string>> = {
+    "Cache-Control": "no-store",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+};
+
+/** Small bounded per-IP fixed-window rate limiter keyed on req.ip (respects Express `trust proxy`). */
+function rateLimiter(max: number, windowMs: number): RequestHandler {
+    const MAX_KEYS = 10_000;
+    const buckets = new Map<string, {count: number; resetAt: number}>();
+    return (req, res, next) => {
+        const now = Date.now();
+        if (buckets.size >= MAX_KEYS) {
+            for (const [k, b] of buckets) {
+                if (b.resetAt <= now) buckets.delete(k);
+            }
+            if (buckets.size >= MAX_KEYS) buckets.clear();
+        }
+        const key = req.ip ?? req.socket.remoteAddress ?? "unknown";
+        let bucket = buckets.get(key);
+        if (!bucket || bucket.resetAt <= now) {
+            bucket = {count: 0, resetAt: now + windowMs};
+            buckets.set(key, bucket);
+        }
+        bucket.count++;
+        if (bucket.count > max) {
+            res.set("Retry-After", String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+            res.status(429).type("html").send(errorPage("Too many requests. Please wait a few minutes and try again."));
+            return;
+        }
+        next();
+    };
+}
 
 /** OAuth error redirect back to the MCP client, per RFC 6749 §4.1.2.1. */
 function errorRedirect(pending: PendingAuthorize, error: string, description: string): string {
@@ -48,11 +86,32 @@ async function tokenOwnedBy(apiToken: string, user: User): Promise<{ok: true} | 
     }
 }
 
-export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router {
+async function probeAllServices(services: Service[], token: string, userId: string): Promise<string[]> {
+    const failures: string[] = [];
+    for (const s of services) {
+        try {
+            await probeService(s, token);
+        } catch (e) {
+            console.warn(`[auth] probe ${s.name} failed for user ${userId}: ${errorMessage(e)}`);
+            failures.push(`${s.title}: ${errorMessage(e)}`);
+        }
+    }
+    return failures;
+}
+
+export function authRoutes({cfg, repo, oidc, provider, services, onUserEvict}: Deps): Router {
     const r = Router();
     const scopes = requiredScopes(services);
 
-    const render = (res: import("express").Response, pending: PendingAuthorize, user: User | undefined, extra: {error?: string; notice?: string} = {}) =>
+    r.use("/auth", (_req, res, next) => {
+        res.set(AUTH_SECURITY_HEADERS);
+        next();
+    });
+    const authLimit = rateLimiter(60, 15 * 60 * 1000);
+    const submitLimit = rateLimiter(20, 15 * 60 * 1000);
+    r.use("/auth", authLimit);
+
+    const render = (res: Response, pending: PendingAuthorize, user: User | undefined, extra: {error?: string; notice?: string} = {}) =>
         res.status(extra.error ? 400 : 200).type("html").send(enrolPage({pendingId: pending.id, email: user?.email, services, scopes, ...extra}));
     const enrolUrl = (pending: PendingAuthorize, reason?: string) => `/auth/enrol?p=${encodeURIComponent(pending.id)}${reason ? `&reason=${reason}` : ""}`;
     const consentUrl = (pending: PendingAuthorize) => `/auth/consent?p=${encodeURIComponent(pending.id)}`;
@@ -101,11 +160,13 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
         }
 
         if (pending.action === "forget") {
-            // Identity proven: drop the user record (API token included). Outstanding bridge tokens
-            // now fail with 401 at /mcp, so every connected client asks to reconnect.
+            // Identity proven: drop the user record (API token + epoch included) and kill any live
+            // pooled child processes. Outstanding bridge access & refresh tokens are immediately
+            // invalidated and remain rejected even if the user later re-enrols under a new epoch.
             await repo.delPending(pending.id);
             const forgotten = await repo.getUser(identity.userId);
             if (forgotten) await repo.delUser(forgotten.id);
+            await onUserEvict?.(identity.userId);
             console.info(`[auth] user ${identity.userId} asked the bridge to forget them (${forgotten?.apiTokenEnc ? "API token deleted" : "nothing was stored"})`);
             res.type("html").send(forgottenPage({email: identity.email, hadToken: !!forgotten?.apiTokenEnc}));
             return;
@@ -132,7 +193,12 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
             if (stored !== undefined) {
                 const check = await tokenOwnedBy(stored, user);
                 if (check.ok) {
-                    res.redirect(302, consentUrl(session));
+                    const failures = await probeAllServices(services, stored, user.id);
+                    if (!failures.length) {
+                        res.redirect(302, consentUrl(session));
+                        return;
+                    }
+                    res.redirect(302, enrolUrl(session, "scopes"));
                     return;
                 }
                 console.warn(`[auth] stored API token for user ${user.id} no longer valid: ${check.reason}`);
@@ -152,12 +218,15 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
             return;
         }
         const {pending, user} = ctx;
-        render(res, pending, user, {
-            notice: q.reason === "invalid" ? "The API token you saved earlier no longer works (revoked or expired). Please paste a new one." : undefined,
-        });
+        const noticeByReason: Record<string, string> = {
+            invalid: "The API token you saved earlier no longer works (revoked or expired). Please paste a new one.",
+            scopes: "Your saved API token doesn't have access to all services currently enabled on this bridge. Please paste a new token with the scopes below.",
+            replace: "Paste a new Infomaniak API token below to replace the one currently saved.",
+        };
+        render(res, pending, user, {notice: q.reason ? noticeByReason[q.reason] : undefined});
     });
 
-    r.post("/auth/enrol", async (req, res) => {
+    r.post("/auth/enrol", submitLimit, async (req, res) => {
         const body = (req.body ?? {}) as Record<string, string | undefined>;
         const ctx = await signedIn(body.p);
         if (!ctx) {
@@ -176,21 +245,17 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
             render(res, pending, user, {error: owned.reason});
             return;
         }
-        const failures: string[] = [];
-        for (const s of services) {
-            try {
-                await probeService(s, token);
-            } catch (e) {
-                console.warn(`[auth] probe ${s.name} failed for user ${user.id}: ${errorMessage(e)}`);
-                failures.push(`${s.title}: ${errorMessage(e)}`);
-            }
-        }
+        const failures = await probeAllServices(services, token, user.id);
         if (failures.length) {
             render(res, pending, user, {error: `The token works but can't access: ${failures.join(" | ")}. Check it has the scopes ${scopes.join(", ")}.`});
             return;
         }
 
-        await repo.putUser({...user, apiTokenEnc: encrypt(token, cfg.encryptionKey), enrolledAt: Date.now()});
+        // Preserve epoch when replacing an active token; mint a fresh epoch on initial enrolment
+        // (and after /auth/forget) so pre-forget bridge tokens can never be reactivated.
+        const epoch = user.epoch ?? randomToken(16);
+        await repo.putUser({...user, apiTokenEnc: encrypt(token, cfg.encryptionKey), enrolledAt: Date.now(), epoch});
+        await onUserEvict?.(user.id);
         console.info(`[auth] user ${user.id} enrolled an API token`);
         res.redirect(302, consentUrl(pending));
     });
@@ -220,7 +285,7 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
         res.type("html").send(consentPage({pendingId: pending.id, email: user.email, clientName: client.client_name ?? client.client_id, redirectUri: pending.redirectUri, services}));
     });
 
-    r.post("/auth/consent", async (req, res) => {
+    r.post("/auth/consent", submitLimit, async (req, res) => {
         const body = (req.body ?? {}) as Record<string, string | undefined>;
         const ctx = await signedIn(body.p);
         if (!ctx) {
@@ -239,12 +304,17 @@ export function authRoutes({cfg, repo, oidc, provider, services}: Deps): Router 
             return;
         }
         console.info(`[auth] user ${user.id} allowed client ${pending.clientId}`);
-        res.redirect(302, await provider.completeAuthorization(pending, user.id));
+        res.redirect(302, await provider.completeAuthorization(pending, user.id, user.epoch));
     });
 
-    // Self-service "forget my API token": prove identity through the same Infomaniak sign-in,
-    // then the callback deletes the user record. Revoking the token itself is done in the Manager.
-    r.get("/auth/forget", async (_req, res) => {
+    // Self-service "forget my API token": GET renders a confirmation page (no side effects or
+    // store writes on GET); POST starts the Infomaniak sign-in that proves identity and deletes
+    // the user record. Revoking the token itself is done in the Manager.
+    r.get("/auth/forget", (_req, res) => {
+        res.type("html").send(forgetConfirmPage());
+    });
+
+    r.post("/auth/forget", submitLimit, async (_req, res) => {
         const pending: PendingForget = {id: randomToken(32), action: "forget", oidcVerifier: randomToken(48), createdAt: Date.now()};
         await repo.putPending(pending, PENDING_TTL);
         res.redirect(302, oidc.authorizeUrl({state: pending.id, codeChallenge: s256Challenge(pending.oidcVerifier)}));
