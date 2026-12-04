@@ -1,0 +1,104 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard"
+  ],
+  "semanticCommits": "disabled",
+  "timezone": "UTC",
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "rangeStrategy": "bump",
+  "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "addLabels": ["security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "packageRules": [
+    {
+      "description": "Link Infomaniak npm packages to their GitHub repos for release notes (their npm metadata omits repository)",
+      "matchPackageNames": ["@infomaniak/mcp-server-mail"],
+      "sourceUrl": "https://github.com/Infomaniak/mcp-server-mail"
+    },
+    {
+      "matchPackageNames": ["@infomaniak/mcp-server-calendar"],
+      "sourceUrl": "https://github.com/Infomaniak/mcp-server-calendar"
+    },
+    {
+      "matchPackageNames": ["@infomaniak/mcp-server-contact"],
+      "sourceUrl": "https://github.com/Infomaniak/mcp-server-contact"
+    },
+    {
+      "matchPackageNames": ["@infomaniak/mcp-server-kchat"],
+      "sourceUrl": "https://github.com/Infomaniak/mcp-server-kchat"
+    },
+    {
+      "matchPackageNames": ["@infomaniak/mcp-server-kdrive"],
+      "sourceUrl": "https://github.com/Infomaniak/mcp-server-kdrive"
+    },
+    {
+      "description": "Group minor and patch updates for Infomaniak's official MCP servers",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["/^@infomaniak\\/mcp-server-/"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Infomaniak MCP servers",
+      "groupSlug": "infomaniak-mcp-servers",
+      "addLabels": ["upstream"],
+      "prBodyNotes": [
+        "CI runs `npm run check:upstream` to verify tool name prefixes and the `hiddenArgs` policy against the updated Infomaniak packages."
+      ]
+    },
+    {
+      "description": "Keep major updates of Infomaniak's official MCP servers in separate PRs for careful review",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["/^@infomaniak\\/mcp-server-/"],
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["upstream"],
+      "prBodyNotes": [
+        "Major upstream Infomaniak MCP server release — review new/renamed tools and arguments (especially any local filesystem path inputs) in addition to CI's `npm run check:upstream`."
+      ]
+    },
+    {
+      "description": "Group non-major devDependency updates",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "dev dependencies",
+      "groupSlug": "dev-dependencies"
+    },
+    {
+      "description": "Group non-major GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions",
+      "groupSlug": "github-actions"
+    },
+    {
+      "description": "Pin Dockerfile Node base image by digest so Renovate opens PRs for Debian/Node security rebuilds (triggers CI image build on merge)",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["node"],
+      "pinDigests": true,
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "Hold major Node base-image upgrades on the Dependency Dashboard until ready to move LTS",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Never open self-referential PRs for this repository's own container image",
+      "matchPackageNames": [
+        "ghcr.io/xdubois/infomaniak-mcp-bridge",
+        "infomaniak-mcp-bridge"
+      ],
+      "enabled": false
+    }
+  ]
+}

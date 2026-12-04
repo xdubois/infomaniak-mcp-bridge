@@ -13,8 +13,10 @@ npm run dev              # tsx watch src/main.ts (needs .env; see .env.example)
 npm run build && npm start
 npm run typecheck
 docker compose up -d --build        # local container; k8s: deploy/deployment.yml + secret.yml (bring your own Redis + ingress)
-# CI: .github/workflows/docker.yml = typecheck + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main, sha-*, semver on v* tags)
+# CI: .github/workflows/docker.yml = typecheck + test + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main -> :main, :sha-*, :<major>.<minor>, :latest; v* tags -> semver + :latest)
+# Updates: renovate.json (Mend Renovate for @infomaniak/mcp-server-*, npm deps, Dockerfile, Actions) + .github/workflows/update-upstream.yml (manual workflow_dispatch)
 npm run check:upstream   # spawns the official servers through the pool, lists tools, checks the arg policy
+npm run update:upstream  # bumps @infomaniak/mcp-server-* from npm (--check / --latest / --all) and runs typecheck + check:upstream
 python3 scripts/smoke.py [tool]      # full flow as a fake MCP client: DCR → browser login → enrol → tokens → tools/call → refresh
 npx tsx scripts/dev-token.ts <api-token>   # mint a bridge bearer for curl tests without the login (--remove to clean up)
 CLIENT_ID=… ./scripts/scope-probe.sh ; python3 scripts/oauth-probe.py   # the Infomaniak OAuth probes behind NOTES.md

@@ -1,0 +1,104 @@
+# On-demand upstream dependency update: bumps Infomaniak's official @infomaniak/mcp-server-*
+# packages (or all npm dependencies), runs typecheck + build + check:upstream, and opens a PR.
+#
+# Pair with Mend Renovate (renovate.json) for automated PRs, or uncomment the `schedule` block
+# below to run weekly purely via GitHub Actions (requires "Allow GitHub Actions to create and
+# approve pull requests" in Settings > Actions > General).
+name: Update upstream MCP servers
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Which npm dependencies to update
+        type: choice
+        default: upstream
+        options:
+          - upstream
+          - all
+      allow_major:
+        description: Allow major version bumps for @infomaniak/mcp-server-* packages (only when scope=upstream)
+        type: boolean
+        default: false
+  # Uncomment for weekly updates without installing the Renovate GitHub App:
+  # schedule:
+  #   - cron: "0 7 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update and verify upstream packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Update dependencies and verify upstream policy
+        id: update
+        run: |
+          set -euo pipefail
+          FLAGS=()
+          if [ "${{ inputs.scope || 'upstream' }}" = "all" ]; then
+            FLAGS+=(--all)
+          elif [ "${{ inputs.allow_major || false }}" = "true" ]; then
+            FLAGS+=(--latest)
+          fi
+          npm run update:upstream -- ${FLAGS[@]+"${FLAGS[@]}"} | tee /tmp/update-output.txt
+          npm run build
+
+          if git diff --quiet package.json package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BRANCH="update/upstream-mcp-servers"
+          git fetch origin "$BRANCH:refs/remotes/origin/$BRANCH" 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add package.json package-lock.json
+          git commit -m "Update upstream Infomaniak MCP servers"
+          git push --force-with-lease -u origin "$BRANCH"
+
+          {
+            echo "Automated update of upstream npm dependencies verified with \`npm run typecheck\`, \`npm run build\`, and \`npm run check:upstream\`."
+            echo ""
+            echo "### \`package.json\` changes"
+            echo '```diff'
+            git diff origin/main -- package.json
+            echo '```'
+            echo ""
+            echo "### Verification output"
+            echo '```text'
+            tail -n 60 /tmp/update-output.txt
+            echo '```'
+          } > /tmp/pr-body.md
+
+          if gh pr view "$BRANCH" >/dev/null 2>&1; then
+            gh pr edit "$BRANCH" --body-file /tmp/pr-body.md
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Update upstream Infomaniak MCP servers" \
+              --body-file /tmp/pr-body.md
+          fi

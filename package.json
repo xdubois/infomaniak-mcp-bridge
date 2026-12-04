@@ -14,7 +14,8 @@
     "dev": "tsx --disable-warning=ExperimentalWarning watch src/main.ts",
     "start": "node --disable-warning=ExperimentalWarning dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "check:upstream": "tsx --disable-warning=ExperimentalWarning scripts/check-upstream.ts"
+    "check:upstream": "tsx --disable-warning=ExperimentalWarning scripts/check-upstream.ts",
+    "update:upstream": "tsx --disable-warning=ExperimentalWarning scripts/update-upstream.ts"
   },
   "engines": {
     "node": ">=22.13"
