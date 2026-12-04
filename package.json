@@ -27,7 +27,7 @@
     "@infomaniak/mcp-server-kchat": "^1.1.1",
     "@infomaniak/mcp-server-kdrive": "^1.2.0",
     "@infomaniak/mcp-server-mail": "^2.2.0",
-    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^5.3.0",
     "redis": "^6.3.0",
     "zod": "^4.6.7"
