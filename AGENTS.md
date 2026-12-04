@@ -68,16 +68,16 @@ CLIENT_ID=… ./scripts/scope-probe.sh ; python3 scripts/oauth-probe.py   # the 
   unnecessary: MCP clients register their callback with the bridge via DCR, Infomaniak only
   ever sees the bridge's own). A public deployment needs `<PUBLIC_URL>/auth/infomaniak/callback`.
 
-## Status (2026-10-17)
+## Status (2026-12-04)
 
-v0.1.1 released (dependency/security bump; v0.1.0 first public release): repo public, CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.1.1`,
-`0.1`, `latest`, `main`, `sha-*`), a private instance runs on Kubernetes with Redis. Releases:
+v0.2.0 released (security/reliability hardening, test suite, Renovate, refreshed README; v0.1.1 dependency/security bump; v0.1.0 first public release): repo public, CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.0`,
+`0.2`, `latest`, `main`, `sha-*`), a private instance runs on Kubernetes with Redis. Releases:
 bump `version` in package.json, tag `vX.Y.Z`, push the tag; CI builds and pushes the image,
 then create the GitHub release from the tag. Decided (2026-09-28): keep child processes, ~20
 users; in-process/worker variants were measured and rejected as not worth the internals
-dependency. Known upstream nits: `mcp-server-contact` and `-kchat` still pin SDK 1.12,
-`-kdrive` SDK 1.29 (npm audit flags SDK <=1.30.1, mostly HTTP transport/OAuth client
-advisories; they only ever run stdio here).
+dependency. Known upstream nits: `mcp-server-contact` still pins SDK 1.12 and
+`-kdrive` SDK 1.29 (npm audit flags SDK <=1.31.0, mostly HTTP transport/OAuth client
+advisories; they only ever run stdio here; `-kchat` moved to SDK 1.32.1 in 1.1.1).
 
 Pre-release review (2026-09-30): added the per-client consent page and callback re-keying
 (before, an enrolled user following a crafted `/authorize` link, or an Infomaniak login link
