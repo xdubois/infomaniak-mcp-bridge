@@ -6,6 +6,7 @@ data
 .token.json
 scripts
 test
+docs
 *.md
 __pycache__
 deploy
