@@ -94,7 +94,7 @@ set -a; . ./.env; set +a
 envsubst < deploy/secret.yml | kubectl apply -f -
 ```
 
-#### Option C: Local development (Node.js ≥ 22.13)
+#### Option C: Local development (Node.js ≥ 24)
 
 ```sh
 cp .env.example .env

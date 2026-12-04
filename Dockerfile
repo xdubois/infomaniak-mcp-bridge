@@ -25,7 +25,6 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# Node 24 ships node:sqlite without the experimental warning (the npm scripts keep the flag for Node 22 dev).
 # The upstream servers are child processes: with plain `docker run` add --init so they are reaped if the
 # bridge dies; Kubernetes tears the whole container down, so nothing extra is needed there.
 CMD ["node", "dist/main.js"]

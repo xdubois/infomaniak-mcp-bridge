@@ -11,15 +11,15 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "tsx --disable-warning=ExperimentalWarning watch src/main.ts",
-    "start": "node --disable-warning=ExperimentalWarning dist/main.js",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "check:upstream": "tsx --disable-warning=ExperimentalWarning scripts/check-upstream.ts",
-    "update:upstream": "tsx --disable-warning=ExperimentalWarning scripts/update-upstream.ts"
+    "test": "tsx --test test/*.test.ts",
+    "check:upstream": "tsx scripts/check-upstream.ts",
+    "update:upstream": "tsx scripts/update-upstream.ts"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "dependencies": {
     "@infomaniak/mcp-server-calendar": "^1.3.2",
@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/node": "^22.20.5",
+    "@types/node": "^24.19.4",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
