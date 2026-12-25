@@ -1,0 +1,38 @@
+# Public DNS name only. The OAuth origin and optional Ingress use this same host.
+host: ""
+replicaCount: 1
+
+image:
+  repository: ghcr.io/xdubois/infomaniak-mcp-bridge
+  tag: "" # Defaults to Chart.appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Pre-create this Secret in the release namespace with INFOMANIAK_CLIENT_ID,
+# INFOMANIAK_CLIENT_SECRET, BRIDGE_ENCRYPTION_KEY and REDIS_URL.
+# Defaults to <release>-secrets. Keep the credentials out of Helm values.
+existingSecret: ""
+
+enabledServices: [mail, calendar]
+kchatTeamName: ""
+kdriveId: ""
+allowedEmailDomains: []
+trustProxy: "1" # Number of trusted proxy hops, or a comma-separated list of CIDRs
+maxProcesses: 20
+processIdleTtl: 600
+accessTokenTtl: 3600
+refreshTokenTtl: 2592000
+clientTtl: 7776000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tlsSecretName: "" # Required when enabled
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 2Gi

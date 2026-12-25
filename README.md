@@ -69,34 +69,30 @@ For local testing, that's `http://localhost:3000/auth/infomaniak/callback`. Copy
 
 Pre-built multi-arch (`linux/amd64`, `linux/arm64`) images are published on GitHub Container Registry at **`ghcr.io/xdubois/infomaniak-mcp-bridge`**.
 
-Pick whichever setup fits you best:
+If you're upgrading an existing installation, read the [migration guide](deploy/README.md#migrating-existing-installations) first. Run these commands from the repository root.
 
-#### Option A: Docker (easiest for self-hosting)
+#### Option A — Docker Compose on one server
 
-Create a `.env` file from [`.env.example`](.env.example) (filling in `PUBLIC_URL`, `INFOMANIAK_CLIENT_ID`, `INFOMANIAK_CLIENT_SECRET`, and `BRIDGE_ENCRYPTION_KEY` generated with `openssl rand -base64 32`), then run:
+[Compose](deploy/compose.yaml) uses the published image and stores SQLite data in a named volume. For a new installation, copy [`.env.example`](.env.example) to `.env`. Fill in the public HTTPS URL, OAuth client ID and secret, and a new encryption key generated with `openssl rand -base64 32`.
 
-```sh
-docker run -d --name infomaniak-mcp-bridge --init --restart unless-stopped \
-  --env-file .env \
-  -e TRUST_PROXY=true \
-  -e SQLITE_PATH=/data/bridge.sqlite \
-  -p 127.0.0.1:3000:3000 \
-  -v bridge-data:/data \
-  ghcr.io/xdubois/infomaniak-mcp-bridge:latest
-```
-
-> [!TIP]
-> Keep `--init` so child processes are cleanly reaped. Prefer Compose? See [`compose.yaml`](compose.yaml) (or point its `image:` at `ghcr.io/xdubois/infomaniak-mcp-bridge:latest`). Put a TLS reverse proxy (Caddy, Traefik, nginx, etc.) in front of port `3000`.
-
-#### Option B: Kubernetes (multi-replica with Redis)
-
-Ready-to-adapt manifests live in [`deploy/deployment.yml`](deploy/deployment.yml) (Namespace, ConfigMap, Service, and stateless Deployment using the GHCR image) and [`deploy/secret.yml`](deploy/secret.yml) (secret placeholders). Bring your own Redis and ingress, routing HTTPS traffic for `PUBLIC_URL` to service `bridge` on port `80`:
+For automatic HTTPS, point your domain at the server, make TCP ports 80 and 443 available, and set `TRUST_PROXY=1`. Start the bridge with Caddy.
 
 ```sh
-kubectl apply -f deploy/deployment.yml
-set -a; . ./.env; set +a
-envsubst < deploy/secret.yml | kubectl apply -f -
+docker compose --env-file .env -f deploy/compose.yaml --profile caddy up -d --wait
 ```
+
+Already have a reverse proxy? Omit `--profile caddy` and forward the entire hostname to `127.0.0.1:3000`. See [Compose options and upgrades](deploy/README.md#docker-compose).
+
+#### Option B — Kubernetes with Helm
+
+The [Helm chart](deploy/helm) supports multiple replicas with shared Redis. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install with your public hostname.
+
+```sh
+helm upgrade --install bridge deploy/helm --namespace infomaniak-mcp-bridge \
+  --set host=mcp.example.com --wait
+```
+
+Route HTTPS traffic for that host to Service `bridge` on port 80, or enable the chart's optional TLS Ingress.
 
 #### Option C: Local development (Node.js ≥ 24.24.0)
 

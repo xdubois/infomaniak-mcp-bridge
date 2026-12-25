@@ -13,7 +13,9 @@ npm run dev              # tsx watch src/main.ts (needs .env; see .env.example)
 npm run build && npm start
 npm run typecheck
 npm test                 # node:test suite (config, OAuth epochs, ProcessPool races, /mcp)
-docker compose up -d --build        # local container; k8s: deploy/deployment.yml + secret.yml (bring your own Redis + ingress)
+docker compose --env-file .env -f deploy/compose.yaml up -d --wait  # published image, optional --profile caddy before up
+helm template bridge deploy/helm --set host=mcp.example.com        # external Redis and existing Secret
+bash scripts/check-deploy.sh                                        # local Compose and Helm checks
 # CI: .github/workflows/docker.yml = typecheck + test + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main -> :main, :sha-*, :<major>.<minor>, :latest; v* tags -> semver + :latest)
 # Updates: renovate.json (Mend Renovate for @infomaniak/mcp-server-*, npm deps, Dockerfile, Actions) + .github/workflows/update-upstream.yml (manual workflow_dispatch)
 npm run check:upstream   # spawns the official servers through the pool, lists tools, checks the arg policy
@@ -69,16 +71,18 @@ CLIENT_ID=… ./scripts/scope-probe.sh ; python3 scripts/oauth-probe.py   # the 
 
 ## Status (2026-12-25)
 
-The 0.2.1 release candidate uses Node ≥24.24.0 and MCP SDK 1.32.3 for the bridge.
+The 0.2.1 release uses Node ≥24.24.0 and MCP SDK 1.32.3 for the bridge.
 All five official stdio packages pin SDK 1.32.2 independently. The lockfile keeps those
 copies separate so the bridge can upgrade without overriding upstream dependencies.
 
-v0.2.0 released (security/reliability hardening, test suite, Renovate, refreshed README; v0.1.1 dependency/security bump; v0.1.0 first public release): repo public, CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.0`,
-`0.2`, `latest`, `main`, `sha-*`), a private instance runs on Kubernetes with Redis. Releases:
-bump `version` in package.json, tag `vX.Y.Z`, push the tag; CI builds and pushes the image,
-then create the GitHub release from the tag. Decided (2026-09-28): keep child processes, ~20
-users; in-process/worker variants were measured and rejected as not worth the internals
-dependency.
+CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.1`, `0.2`, `latest`, `main`,
+`sha-*`). A private instance runs on Kubernetes with Redis. For a release, update the
+npm version, the default image in `deploy/compose.yaml` and `appVersion` in
+`deploy/helm/Chart.yaml`. Bump the chart version when repackaging. Push the `vX.Y.Z`
+tag, verify the CI image build and then create the GitHub release from the tag.
+
+The 2026-09-28 benchmarks supported keeping child processes for roughly 20 users.
+The in-process and worker variants would introduce dependencies on upstream internals.
 
 Pre-release review (2026-09-30): added the per-client consent page and callback re-keying
 (before, an enrolled user following a crafted `/authorize` link, or an Infomaniak login link
