@@ -4,5 +4,6 @@ description: Remote MCP bridge for Infomaniak kSuite, backed by external Redis
 type: application
 version: 0.1.0
 appVersion: "0.2.1"
+home: https://github.com/xdubois/infomaniak-mcp-bridge
 sources:
   - https://github.com/xdubois/infomaniak-mcp-bridge

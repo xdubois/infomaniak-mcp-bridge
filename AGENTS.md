@@ -13,7 +13,7 @@ npm run dev              # tsx watch src/main.ts (needs .env; see .env.example)
 npm run build && npm start
 npm run typecheck
 npm test                 # node:test suite (config, OAuth epochs, ProcessPool races, /mcp)
-docker compose --env-file .env -f deploy/compose.yaml up -d --wait  # published image, optional --profile caddy before up
+docker compose --env-file .env -f deploy/compose.yaml up -d --wait  # published image behind your HTTPS proxy
 helm template bridge deploy/helm --set host=mcp.example.com        # external Redis and existing Secret
 bash scripts/check-deploy.sh                                        # local Compose and Helm checks
 # CI: .github/workflows/docker.yml = typecheck + test + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main -> :main, :sha-*, :<major>.<minor>, :latest; v* tags -> semver + :latest)
@@ -78,8 +78,11 @@ copies separate so the bridge can upgrade without overriding upstream dependenci
 CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.1`, `0.2`, `latest`, `main`,
 `sha-*`). A private instance runs on Kubernetes with Redis. For a release, update the
 npm version, the default image in `deploy/compose.yaml` and `appVersion` in
-`deploy/helm/Chart.yaml`. Bump the chart version when repackaging. Push the `vX.Y.Z`
-tag, verify the CI image build and then create the GitHub release from the tag.
+`deploy/helm/Chart.yaml`. Push the `vX.Y.Z` tag, verify the CI image build and then
+create the GitHub release from the tag. Charts have their own version. Bump
+`version` in Chart.yaml and update the chart URLs in both READMEs for each chart
+release. Once the referenced image is available, push the matching `helm-vX.Y.Z`
+tag to publish the chart and checksum via `.github/workflows/helm.yml`.
 
 The 2026-09-28 benchmarks supported keeping child processes for roughly 20 users.
 The in-process and worker variants would introduce dependencies on upstream internals.

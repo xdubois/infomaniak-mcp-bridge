@@ -69,27 +69,28 @@ For local testing, that's `http://localhost:3000/auth/infomaniak/callback`. Copy
 
 Pre-built multi-arch (`linux/amd64`, `linux/arm64`) images are published on GitHub Container Registry at **`ghcr.io/xdubois/infomaniak-mcp-bridge`**.
 
-If you're upgrading an existing installation, read the [migration guide](deploy/README.md#migrating-existing-installations) first. Run these commands from the repository root.
+If you're upgrading an existing installation, read the [migration guide](deploy/README.md#migrating-existing-installations) first.
 
 #### Option A — Docker Compose on one server
 
 [Compose](deploy/compose.yaml) uses the published image and stores SQLite data in a named volume. For a new installation, copy [`.env.example`](.env.example) to `.env`. Fill in the public HTTPS URL, OAuth client ID and secret, and a new encryption key generated with `openssl rand -base64 32`.
 
-For automatic HTTPS, point your domain at the server, make TCP ports 80 and 443 available, and set `TRUST_PROXY=1`. Start the bridge with Caddy.
+Set `TRUST_PROXY=1` if you have one trusted reverse proxy. Start the bridge from the repository root.
 
 ```sh
-docker compose --env-file .env -f deploy/compose.yaml --profile caddy up -d --wait
+docker compose --env-file .env -f deploy/compose.yaml up -d --wait
 ```
 
-Already have a reverse proxy? Omit `--profile caddy` and forward the entire hostname to `127.0.0.1:3000`. See [Compose options and upgrades](deploy/README.md#docker-compose).
+Forward the entire HTTPS hostname to `127.0.0.1:3000` from your host's reverse proxy. The [deployment guide](deploy/README.md#docker-compose) covers upgrades and includes an optional Caddy example for a new server.
 
 #### Option B — Kubernetes with Helm
 
-The [Helm chart](deploy/helm) supports multiple replicas with shared Redis. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install with your public hostname.
+The [Helm chart](deploy/helm) supports multiple replicas with shared Redis. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install directly from GitHub with your public hostname.
 
 ```sh
-helm upgrade --install bridge deploy/helm --namespace infomaniak-mcp-bridge \
-  --set host=mcp.example.com --wait
+helm upgrade --install bridge \
+  https://github.com/xdubois/infomaniak-mcp-bridge/releases/download/helm-v0.1.0/infomaniak-mcp-bridge-0.1.0.tgz \
+  --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
 ```
 
 Route HTTPS traffic for that host to Service `bridge` on port 80, or enable the chart's optional TLS Ingress.

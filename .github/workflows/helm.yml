@@ -1,0 +1,63 @@
+name: Helm chart
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "scripts/check-deploy.sh"
+      - ".github/workflows/helm.yml"
+  push:
+    tags: ["helm-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/check-deploy.sh
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/helm-v')
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Package the tagged chart and publish its checksum
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(yq -r '.version' deploy/helm/Chart.yaml)
+          if [[ "$GITHUB_REF_NAME" != "helm-v$version" ]]; then
+            echo "::error::Chart.yaml requires tag helm-v$version"
+            exit 1
+          fi
+
+          helm package deploy/helm
+          archive="infomaniak-mcp-bridge-$version.tgz"
+          helm template bridge "$archive" --set host=mcp.example.com >/dev/null
+          sha256sum "$archive" > "$archive.sha256"
+
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          app=$(yq -r '.appVersion' deploy/helm/Chart.yaml)
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          This chart deploys Infomaniak MCP Bridge $app with external Redis.
+          [Create the namespace and Secret]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#kubernetes-with-helm) first.
+          Replace the example hostname and route HTTPS traffic to the bridge.
+
+          ~~~sh
+          helm upgrade --install bridge $repo/releases/download/$GITHUB_REF_NAME/$archive --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
+          ~~~
+
+          [Chart values]($repo/blob/$GITHUB_REF_NAME/deploy/helm/values.yaml) · [Migration guide]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#migrating-existing-installations)
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
+            --verify-tag --latest=false --title "Helm chart $version" \
+            --notes-file "$RUNNER_TEMP/notes.md"

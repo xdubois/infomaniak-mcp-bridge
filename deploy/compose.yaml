@@ -35,23 +35,5 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 2g
 
-  caddy:
-    profiles: [caddy]
-    image: caddy:2-alpine
-    restart: unless-stopped
-    command: ["caddy", "reverse-proxy", "--from", "${PUBLIC_URL:?Set PUBLIC_URL}", "--to", "bridge:3000"]
-    depends_on:
-      bridge:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy-data:/data
-      - caddy-config:/config
-
 volumes:
   bridge-data:
-  caddy-data:
-  caddy-config:
