@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Multi-stage: compile with the dev toolchain, ship only dist + production node_modules
 # (which include the official @infomaniak/mcp-server-* packages the bridge spawns).
-FROM node:24-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
-FROM node:24-bookworm-slim
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
