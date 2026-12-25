@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infomaniak MCP Bridge · Helm repository</title>
+<style>
+  body { font: 1.05rem/1.6 system-ui, sans-serif; margin: 10vh auto; padding: 0 1.4rem; max-width: 46rem; color: #182e39; }
+  header { color: #08695e; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; font-size: .82rem; }
+  h1 { line-height: 1.15; margin: .4em 0 .8em; letter-spacing: -.03em; }
+  a { color: #04665c; text-underline-offset: .18em; }
+  pre { background: #132e37; color: #f1fffb; padding: 1.3rem; border-radius: .6rem; overflow-x: auto; font-size: .92rem; }
+  nav { margin-top: 2rem; border-top: 1px solid #d9e2e5; padding-top: 1rem; display: flex; flex-wrap: wrap; gap: 1.2rem; }
+</style>
+<main>
+  <header>Helm repository</header>
+  <h1>Infomaniak MCP Bridge</h1>
+  <p>Connect MCP clients to kSuite through a self-hosted HTTPS endpoint.
+    This is an unofficial community project.</p>
+  <p><a href="https://github.com/xdubois/infomaniak-mcp-bridge/blob/@CHART_TAG@/deploy/README.md#kubernetes-with-helm">Create the namespace and Secret</a>
+    first. Replace the example hostname with your own and route HTTPS traffic to the bridge.</p>
+  <pre><code>helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install bridge ik/infomaniak-mcp-bridge \
+  --namespace infomaniak-mcp-bridge \
+  --set host=mcp.example.com --wait</code></pre>
+  <p>The default installation uses one replica and a persistent SQLite volume.
+    For multiple replicas, set <code>store=redis</code> and add <code>REDIS_URL</code> to the Secret.</p>
+  <nav>
+    <a href="index.yaml">Chart index</a>
+    <a href="https://github.com/xdubois/infomaniak-mcp-bridge/releases">Releases</a>
+    <a href="https://github.com/xdubois/infomaniak-mcp-bridge">Source on GitHub</a>
+  </nav>
+</main>
+</html>

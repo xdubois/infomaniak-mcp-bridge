@@ -85,15 +85,15 @@ Forward the entire HTTPS hostname to `127.0.0.1:3000` from your host's reverse p
 
 #### Option B — Kubernetes with Helm
 
-The [Helm chart](deploy/helm) supports multiple replicas with shared Redis. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install directly from GitHub with your public hostname.
+The [Helm chart](https://xdubois.github.io/infomaniak-mcp-bridge/) runs one replica with persistent SQLite by default. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install with your public hostname.
 
 ```sh
-helm upgrade --install bridge \
-  https://github.com/xdubois/infomaniak-mcp-bridge/releases/download/helm-v0.1.0/infomaniak-mcp-bridge-0.1.0.tgz \
+helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install bridge ik/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
 ```
 
-Route HTTPS traffic for that host to Service `bridge` on port 80, or enable the chart's optional TLS Ingress.
+Route HTTPS traffic for that host to Service `bridge` on port 80, or enable the chart's optional TLS Ingress. For multiple replicas, [configure external Redis](deploy/README.md#external-redis).
 
 #### Option C: Local development (Node.js ≥ 24.24.0)
 
@@ -153,7 +153,7 @@ While a user is active (and for `PROCESS_IDLE_TTL` seconds afterwards), the brid
 
 - The defaults (**20 processes, 2 GB RAM**) comfortably serve about **10 simultaneously active users** on Mail + Calendar, or **4** with all five services enabled.
 - Above `MAX_PROCESSES`, the least-recently-used process is closed and respawned automatically on the next call (in under 100 ms), so idle users cost nothing.
-- Need more capacity? Switch `STORE=redis` and add replicas — capacity scales linearly.
+- For multiple replicas, use shared Redis. Changing stores does not migrate existing users or tokens.
 
 ---
 

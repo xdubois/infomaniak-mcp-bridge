@@ -14,7 +14,7 @@ npm run build && npm start
 npm run typecheck
 npm test                 # node:test suite (config, OAuth epochs, ProcessPool races, /mcp)
 docker compose --env-file .env -f deploy/compose.yaml up -d --wait  # published image behind your HTTPS proxy
-helm template bridge deploy/helm --set host=mcp.example.com        # external Redis and existing Secret
+helm template bridge deploy/helm --set host=mcp.example.com        # SQLite PVC by default, --set store=redis for shared Redis
 bash scripts/check-deploy.sh                                        # local Compose and Helm checks
 # CI: .github/workflows/docker.yml = typecheck + test + check:upstream, then multi-arch image to ghcr.io/xdubois/infomaniak-mcp-bridge (main -> :main, :sha-*, :<major>.<minor>, :latest; v* tags -> semver + :latest)
 # Updates: renovate.json (Mend Renovate for @infomaniak/mcp-server-*, npm deps, Dockerfile, Actions) + .github/workflows/update-upstream.yml (manual workflow_dispatch)
@@ -80,9 +80,12 @@ CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.1`, `0.2`, `latest`, 
 npm version, the default image in `deploy/compose.yaml` and `appVersion` in
 `deploy/helm/Chart.yaml`. Push the `vX.Y.Z` tag, verify the CI image build and then
 create the GitHub release from the tag. Charts have their own version. Bump
-`version` in Chart.yaml and update the chart URLs in both READMEs for each chart
-release. Once the referenced image is available, push the matching `helm-vX.Y.Z`
-tag to publish the chart and checksum via `.github/workflows/helm.yml`.
+`version` in Chart.yaml for each chart release. Once the referenced image is
+available, push the matching `helm-vX.Y.Z` tag. `.github/workflows/helm.yml`
+publishes the archive and checksum, then rebuilds the GitHub Pages index
+from the published archives. A manual run on main rebuilds only the index.
+Verify with `helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/`
+and `helm search repo ik/infomaniak-mcp-bridge --versions`.
 
 The 2026-09-28 benchmarks supported keeping child processes for roughly 20 users.
 The in-process and worker variants would introduce dependencies on upstream internals.

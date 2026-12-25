@@ -56,18 +56,22 @@ Caddy handles HTTPS certificates and forwards all paths, including OAuth discove
 
 ## Kubernetes with Helm
 
-Provide a dedicated Redis database with `GETDEL` support and a Kubernetes
-Secret in the release namespace. The chart reads the four keys below from
-the Secret. Keep credentials out of Helm values and the chart directory.
+The default install runs one replica with SQLite on a 1 GiB persistent
+volume. Use a cluster with a default StorageClass or [provide a claim](#sqlite-storage).
+For multiple replicas, use [external Redis](#external-redis).
 
-For a new installation, prepare a private `.env.helm` file with these entries
-in your working directory. Replace the placeholders with unquoted values.
+### Create the namespace and Secret
+
+Skip this step if you already have both resources. For a new installation,
+generate a key once with `openssl rand -base64 32`. Prepare a private
+`.env.helm` file outside the chart directory with the three entries below.
+Replace the placeholders with unquoted values. Keep credentials out of Helm
+values and version control.
 
 ```dotenv
 INFOMANIAK_CLIENT_ID=your-client-id
 INFOMANIAK_CLIENT_SECRET=your-client-secret
 BRIDGE_ENCRYPTION_KEY=your-base64-key
-REDIS_URL=redis://:password@redis.example.internal:6379/0
 ```
 
 ```sh
@@ -76,27 +80,53 @@ kubectl create namespace infomaniak-mcp-bridge
 kubectl -n infomaniak-mcp-bridge create secret generic bridge-secrets --from-env-file=.env.helm
 ```
 
-Skip creation for existing resources. The default Secret name is
-`<release>-secrets`. Set `existingSecret` to use another name.
+The default Secret name is `<release>-secrets`. Set `existingSecret` to use
+another name, including a Secret managed by an external controller.
+
+### Install from the Helm repository
 
 With your own ingress, route the host to Service `bridge` on port 80.
-The release name determines the Service and Deployment names. Install the
-[published chart](https://github.com/xdubois/infomaniak-mcp-bridge/releases/tag/helm-v0.1.0)
-directly from GitHub. Chart 0.1.0 uses bridge 0.2.1 by default.
+The release name determines the Service and Deployment names.
 
 ```sh
-helm upgrade --install bridge \
-  https://github.com/xdubois/infomaniak-mcp-bridge/releases/download/helm-v0.1.0/infomaniak-mcp-bridge-0.1.0.tgz \
+helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install bridge ik/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
 ```
 
-For local development, replace the chart URL with `deploy/helm` from the
-repository root. To create an Ingress, replace `--set host=mcp.example.com`
+Run `helm repo update ik` and `helm search repo ik/infomaniak-mcp-bridge --versions`
+to see available versions. Add `--version 0.2.0` to pin this chart release.
+To test a local checkout, replace `ik/infomaniak-mcp-bridge` with `deploy/helm`.
+
+### SQLite storage
+
+The chart creates a ReadWriteOnce claim named `<release>-data`. Set
+`persistence.storageClassName` and `persistence.size` to choose a storage class
+and size. Use storage that supports SQLite WAL and file locking. The non-root
+container needs write access as group 1000. The chart uses `Recreate` so
+the old pod stops before its replacement starts. Expect brief downtime during updates.
+
+Helm keeps the claim on uninstall. For a reinstall or a pre-existing PVC, set
+`--set persistence.existingClaim=bridge-data` and reuse the original encryption
+key. Protect the namespace and back up the data separately.
+
+### External Redis
+
+Add `REDIS_URL` to the Secret **before** installation. For example, add
+`REDIS_URL=redis://:password@redis.example.internal:6379/0` to `.env.helm`
+before creating it. Use a dedicated database with `GETDEL` support.
+Add `--set store=redis` to the install command for one or more replicas.
+The chart creates no PVC in this mode.
+
+### Multiple replicas with TLS Ingress
+
+For a Redis deployment with an Ingress, replace `--set host=mcp.example.com`
 with `-f my-values.yaml`. Adapt the example to your controller and TLS Secret.
 The Secret must exist or be issued by your certificate controller.
 
 ```yaml
 host: mcp.example.com
+store: redis
 replicaCount: 2
 enabledServices: [mail, calendar, contact, kchat, kdrive]
 kchatTeamName: my-team
@@ -130,6 +160,22 @@ public URL. Connect your client to `https://mcp.example.com/mcp`.
 
 ## Migrating existing installations
 
+- **Helm chart 0.1.0** — Keep your existing Secret, Redis database and values.
+  Add `store: redis` to your values file. If `store` is omitted during a live
+  Helm upgrade, the chart reads the current ConfigMap's `STORE` and stops if
+  it cannot determine the backend. GitOps tools that use `helm template` can
+  render every sync as a fresh install. Explicitly set `store: redis` before
+  syncing to prevent a switch to SQLite. To upgrade with the same Helm values
+  after [adding the repository](#install-from-the-helm-repository), run
+
+  ```sh
+  helm repo update ik
+  helm upgrade bridge ik/infomaniak-mcp-bridge -n infomaniak-mcp-bridge \
+    --reset-then-reuse-values --set store=redis --wait
+  ```
+
+  Switching backends does not transfer enrolled users, tokens or sessions.
+  Back up the store and encryption key before any migration.
 - **Root Compose file** — Keep your original `.env`, encryption key and project
   name. The new file defaults to `infomaniak-mcp-bridge`, so the standard
   checkout reuses `infomaniak-mcp-bridge_bridge-data`. If your old checkout
@@ -153,7 +199,7 @@ public URL. Connect your client to `https://mcp.example.com/mcp`.
   `bridge-secrets` Secret and existing ingress. Use release name `bridge` to
   preserve the Service, Deployment, selector and `bridge-config` names. Copy
   your existing host, service list, proxy settings and other overrides into
-  a values file. Check the rendered changes before transferring ownership.
+  a values file with `store: redis`. Check the rendered changes before transferring ownership.
 
   ```sh
   helm template bridge deploy/helm -n infomaniak-mcp-bridge -f my-values.yaml \

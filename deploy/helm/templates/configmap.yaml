@@ -1,3 +1,4 @@
+{{- $store := include "infomaniak-mcp-bridge.store" . -}}
 {{- $host := required "Set host to the public DNS name of the bridge" .Values.host -}}
 {{- if and $host (not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$" $host)) -}}
 {{- fail "host must be a DNS name without a scheme, port or path" -}}
@@ -14,7 +15,10 @@ metadata:
 data:
   PUBLIC_URL: {{ printf "https://%s" $host | quote }}
   PORT: "3000"
-  STORE: "redis"
+  STORE: {{ $store | quote }}
+  {{- if eq $store "sqlite" }}
+  SQLITE_PATH: "/data/bridge.sqlite"
+  {{- end }}
   ENABLED_SERVICES: {{ required "Enable at least one service" (join "," .Values.enabledServices) | quote }}
   {{- if has "kchat" .Values.enabledServices }}
   KCHAT_TEAM_NAME: {{ required "kchat requires kchatTeamName" .Values.kchatTeamName | quote }}

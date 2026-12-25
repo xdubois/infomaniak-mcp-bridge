@@ -8,10 +8,21 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Pre-create this Secret in the release namespace with INFOMANIAK_CLIENT_ID,
-# INFOMANIAK_CLIENT_SECRET, BRIDGE_ENCRYPTION_KEY and REDIS_URL.
+# Pre-create this Secret with INFOMANIAK_CLIENT_ID, INFOMANIAK_CLIENT_SECRET
+# and BRIDGE_ENCRYPTION_KEY. Redis also requires REDIS_URL.
 # Defaults to <release>-secrets. Keep the credentials out of Helm values.
 existingSecret: ""
+
+# Empty selects SQLite on install and keeps the live ConfigMap's store on
+# Helm upgrades. Set "sqlite" or "redis" explicitly for GitOps and migrations.
+store: ""
+
+# SQLite only. One replica, one writable volume. The chart keeps its PVC
+# on uninstall. Use existingClaim to reuse it or supply a pre-created PVC.
+persistence:
+  size: 1Gi
+  storageClassName: "" # Empty uses the cluster's default StorageClass
+  existingClaim: ""
 
 enabledServices: [mail, calendar]
 kchatTeamName: ""

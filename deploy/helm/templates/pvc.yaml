@@ -1,0 +1,16 @@
+{{- if and (eq (include "infomaniak-mcp-bridge.store" .) "sqlite") (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-data
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ required "Set persistence.size for SQLite" .Values.persistence.size | quote }}
+{{- end }}
