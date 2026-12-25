@@ -59,8 +59,7 @@ CLIENT_ID=… ./scripts/scope-probe.sh ; python3 scripts/oauth-probe.py   # the 
   `https://<team>.kchat.infomaniak.com/api/v4` (Mattermost-style JSON, no `{result,data}`
   envelope: `apiProbe` accepts any 2xx). Probes must use the right host.
 - Upstream mail `attachments` = local file paths read by the server process → hidden and
-  rejected by policy. Upstream calendar's invalid-token error is unhelpful
-  ("Cannot read properties of undefined") — upstream issue, not ours.
+  rejected by policy. Calendar 1.4.0 now surfaces HTTP errors when listing calendars.
 - HTTP side is stateless (`sessionIdGenerator: undefined`, JSON responses); the process
   pool is a per-replica cache, so replicas + Redis work without sticky sessions.
 - Infomaniak app redirect URIs currently registered: `http://localhost:3000/auth/infomaniak/callback`,
@@ -68,16 +67,18 @@ CLIENT_ID=… ./scripts/scope-probe.sh ; python3 scripts/oauth-probe.py   # the 
   unnecessary: MCP clients register their callback with the bridge via DCR, Infomaniak only
   ever sees the bridge's own). A public deployment needs `<PUBLIC_URL>/auth/infomaniak/callback`.
 
-## Status (2026-12-04)
+## Status (2026-12-25)
+
+The 0.2.1 release candidate uses Node ≥24.24.0 and MCP SDK 1.32.3 for the bridge.
+All five official stdio packages pin SDK 1.32.2 independently. The lockfile keeps those
+copies separate so the bridge can upgrade without overriding upstream dependencies.
 
 v0.2.0 released (security/reliability hardening, test suite, Renovate, refreshed README; v0.1.1 dependency/security bump; v0.1.0 first public release): repo public, CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.0`,
 `0.2`, `latest`, `main`, `sha-*`), a private instance runs on Kubernetes with Redis. Releases:
 bump `version` in package.json, tag `vX.Y.Z`, push the tag; CI builds and pushes the image,
 then create the GitHub release from the tag. Decided (2026-09-28): keep child processes, ~20
 users; in-process/worker variants were measured and rejected as not worth the internals
-dependency. Known upstream nits: `mcp-server-contact` still pins SDK 1.12 and
-`-kdrive` SDK 1.29 (npm audit flags SDK <=1.31.0, mostly HTTP transport/OAuth client
-advisories; they only ever run stdio here; `-kchat` moved to SDK 1.32.1 in 1.1.1).
+dependency.
 
 Pre-release review (2026-09-30): added the per-client consent page and callback re-keying
 (before, an enrolled user following a crafted `/authorize` link, or an Infomaniak login link
