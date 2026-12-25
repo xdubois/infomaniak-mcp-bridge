@@ -30,6 +30,10 @@ Enable as many or as few products as you like with `ENABLED_SERVICES`:
 | **kChat (`kchat`)** | [`@infomaniak/mcp-server-kchat`](https://github.com/Infomaniak/mcp-server-kchat) | 9 `kchat_*` tools | `KCHAT_TEAM_NAME` |
 | **kDrive (`kdrive`)** | [`@infomaniak/mcp-server-kdrive`](https://github.com/Infomaniak/mcp-server-kdrive) | 14 `kdrive_*` tools | `KDRIVE_ID` |
 
+**Mail formatting** — Set `body_format` to `"html"` for sanitized HTML or `"text"` for plain text when sending an email, creating a draft, or updating a draft. If omitted, Mail treats bodies starting with `<!DOCTYPE html>` or `<html>` as HTML and other bodies as plain text.
+
+Mail, Calendar, and Contacts include tool annotations so MCP clients can identify read-only operations and flag destructive actions.
+
 Adding another official Infomaniak server later is a single entry in [`src/services/registry.ts`](src/services/registry.ts). Arguments that aren't safe on a shared host (such as Mail's local file-path `attachments`) are stripped and blocked by proxy policy instead of patching upstream code.
 
 ---
@@ -94,7 +98,7 @@ set -a; . ./.env; set +a
 envsubst < deploy/secret.yml | kubectl apply -f -
 ```
 
-#### Option C: Local development (Node.js ≥ 24)
+#### Option C: Local development (Node.js ≥ 24.24.0)
 
 ```sh
 cp .env.example .env

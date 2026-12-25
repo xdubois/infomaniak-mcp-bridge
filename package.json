@@ -1,6 +1,6 @@
 {
   "name": "infomaniak-mcp-bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Remote MCP bridge for Infomaniak kSuite (mail, calendar, contacts, kChat, kDrive) over Streamable HTTP with OAuth",
@@ -24,7 +24,7 @@
   "dependencies": {
     "@infomaniak/mcp-server-calendar": "^1.4.0",
     "@infomaniak/mcp-server-contact": "^1.1.0",
-    "@infomaniak/mcp-server-kchat": "^1.1.2",
+    "@infomaniak/mcp-server-kchat": "^1.1.3",
     "@infomaniak/mcp-server-kdrive": "^1.2.1",
     "@infomaniak/mcp-server-mail": "^2.4.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
