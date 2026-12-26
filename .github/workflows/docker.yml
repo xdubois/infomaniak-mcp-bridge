@@ -36,6 +36,8 @@ jobs:
     name: Build and push image
     needs: check
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -71,6 +73,7 @@ jobs:
             type=raw,value=${{ steps.pkg.outputs.minor }},enable=${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -82,3 +85,14 @@ jobs:
           # A cache write the runner token may not make ("failed to reserve cache") must not
           # fail an image that already built.
           cache-to: type=gha,mode=max,ignore-error=true
+
+  registry:
+    name: MCP Registry
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'xdubois/infomaniak-mcp-bridge'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/mcp-registry.yml
+    with:
+      digest: ${{ needs.image.outputs.digest }}

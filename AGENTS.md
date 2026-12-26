@@ -87,11 +87,11 @@ from the published archives. A manual run on main rebuilds only the index.
 Verify with `helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/`
 and `helm search repo xdubois/infomaniak-mcp-bridge --versions`.
 
-The **MCP Registry** workflow runs manually on `main` after the Docker image build.
-It replaces the `:main` reference in a temporary copy of `server.json` with the
-multi-architecture digest for the selected commit and checks both image labels.
-By default it only validates. Enable `publish` to register a new version using
-GitHub OIDC. The registry entry links to the setup guide for self-hosting.
+After each successful Docker push on `main`, the **MCP Registry** workflow
+publishes new versions from `server.json` using GitHub OIDC. It verifies both
+platforms and pins the build's multi-architecture digest in the published copy.
+Existing versions keep their original digest. A manual run on `main` validates
+the current build by default. Enable `publish` to retry an unpublished version.
 
 The 2026-09-28 benchmarks supported keeping child processes for roughly 20 users.
 The in-process and worker variants would introduce dependencies on upstream internals.
