@@ -1,0 +1,23 @@
+{{- if and (eq (include "infomaniak-mcp-bridge.store" .) "sqlite") (not .Values.persistence.existingClaim) }}
+{{- $name := printf "%s-data" .Release.Name -}}
+{{- $size := required "Set persistence.size for SQLite" .Values.persistence.size -}}
+{{- /* 0.2.0 requested 1Gi. Kubernetes cannot shrink an existing claim. */ -}}
+{{- if and .Release.IsUpgrade (eq $size "128Mi") -}}
+  {{- $claim := lookup "v1" "PersistentVolumeClaim" .Release.Namespace $name -}}
+  {{- $size = dig "spec" "resources" "requests" "storage" $size $claim -}}
+{{- end -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.persistence.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $size | quote }}
+{{- end }}

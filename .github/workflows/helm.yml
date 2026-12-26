@@ -1,0 +1,97 @@
+name: Helm chart
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "scripts/check-deploy.sh"
+      - "scripts/index-helm.sh"
+      - ".github/workflows/helm.yml"
+  push:
+    tags: ["helm-v*"]
+  workflow_dispatch: # Rebuild the Pages index from existing releases on main.
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/check-deploy.sh
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/helm-v')
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Package the tagged chart and publish its checksum
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(yq -r '.version' deploy/helm/Chart.yaml)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "helm-v$version" ]]; then
+            echo "::error::Expected a stable chart version and matching helm-v$version tag"
+            exit 1
+          fi
+
+          helm package deploy/helm
+          archive="infomaniak-mcp-bridge-$version.tgz"
+          helm template infomaniak-mcp-bridge "$archive" --set host=mcp.example.com >/dev/null
+          sha256sum "$archive" > "$archive.sha256"
+
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          app=$(yq -r '.appVersion' deploy/helm/Chart.yaml)
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          This chart deploys Infomaniak MCP Bridge $app. New installations use one replica and persistent SQLite by default. Helm upgrades preserve the existing store.
+          [Create the namespace and Secret]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#kubernetes-with-helm) first, then replace the example hostname and configure HTTPS.
+
+          ~~~sh
+          helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+          helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \\
+            --version $version --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
+          ~~~
+
+          For multiple replicas, set **store=redis** and include **REDIS_URL** in the Secret. If your existing release is named **bridge**, read the migration guide before upgrading.
+
+          [Chart values]($repo/blob/$GITHUB_REF_NAME/deploy/helm/values.yaml) · [Migration guide]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#migrating-existing-installations)
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$archive" "$archive.sha256" \
+            --verify-tag --latest=false --title "Helm chart $version" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+
+  pages:
+    needs: [check, publish]
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    concurrency: helm-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Index published chart archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/index-helm.sh "$RUNNER_TEMP/pages"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/pages
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: infomaniak-mcp-bridge
+description: Remote MCP bridge for Infomaniak kSuite with persistent SQLite or external Redis
+type: application
+version: 0.2.1
+appVersion: "0.2.1"
+home: https://github.com/xdubois/infomaniak-mcp-bridge
+sources:
+  - https://github.com/xdubois/infomaniak-mcp-bridge
