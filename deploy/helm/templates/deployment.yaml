@@ -39,7 +39,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: bridge
+        - name: {{ .Chart.Name }}
           image: {{ printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:

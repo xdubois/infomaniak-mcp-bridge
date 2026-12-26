@@ -16,20 +16,21 @@ namespace or set `existingSecret` to its name. Include `INFOMANIAK_CLIENT_ID`,
 key across upgrades and replicas.
 
 ```sh
-helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
-helm install bridge ik/infomaniak-mcp-bridge \
+helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge --set host=mcp.example.com
 ```
 
-For this example the Secret is `bridge-secrets` in the `infomaniak-mcp-bridge`
-namespace. See the [deployment guide](../README.md#kubernetes-with-helm) for
-Secret creation and routing instructions.
+Here `xdubois` is the local repository alias. The release name determines
+the Service and Deployment names. This example expects the Secret
+`infomaniak-mcp-bridge-secrets` in the `infomaniak-mcp-bridge` namespace.
+See the [deployment guide](../README.md#kubernetes-with-helm) for setup.
 
 ## Values
 
 `host` is the only required value for a default install. Use `--set` for a
 single override or `-f my-values.yaml` for a file. To inspect the defaults for
-the chart in your Helm repository, run `helm show values ik/infomaniak-mcp-bridge`.
+the chart in your Helm repository, run `helm show values xdubois/infomaniak-mcp-bridge`.
 
 ### Deployment and storage
 
@@ -103,7 +104,7 @@ enabledServices: [mail, calendar, contact]
 ingress:
   enabled: true
   className: traefik
-  tlsSecretName: bridge-tls
+  tlsSecretName: infomaniak-mcp-bridge-tls
 ```
 
 ## Upgrades
@@ -114,5 +115,6 @@ explicitly and keep `persistence.size` equal to the existing SQLite request.
 Chart 0.1.0 used Redis exclusively. Chart 0.2.0 requested `1Gi` for SQLite.
 Kubernetes cannot shrink an existing volume. Changing stores does not migrate data.
 
-For the original Kubernetes manifests, use the release name `bridge` and
-read the [migration guide](../README.md#migrating-existing-installations).
+If you used the original manifests or installed an earlier chart with the
+release name `bridge`, read the [migration guide](../README.md#migrating-existing-installations)
+before upgrading. The old Deployment selector cannot be changed in place.

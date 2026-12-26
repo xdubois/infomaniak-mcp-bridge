@@ -18,8 +18,8 @@
     This is an unofficial community project.</p>
   <p><a href="https://github.com/xdubois/infomaniak-mcp-bridge/blob/@CHART_TAG@/deploy/README.md#kubernetes-with-helm">Create the namespace and Secret</a>
     first. Replace the example hostname with your own and route HTTPS traffic to the bridge.</p>
-  <pre><code>helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
-helm install bridge ik/infomaniak-mcp-bridge \
+  <pre><code>helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge \
   --set host=mcp.example.com --wait</code></pre>
   <p>The default installation uses one replica and a persistent SQLite volume.

@@ -10,31 +10,35 @@ env -i PATH="$PATH" HOME="$HOME" PUBLIC_URL=https://mcp.example.com \
   node -e '
     const assert = require("node:assert/strict");
     const {services, volumes} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-    assert.deepEqual(Object.keys(services), ["bridge"]);
+    const service = "infomaniak-mcp-bridge";
+    assert.deepEqual(Object.keys(services), [service]);
     assert.deepEqual(Object.keys(volumes), ["bridge-data"]);
     assert.equal(volumes["bridge-data"].name, "infomaniak-mcp-bridge_bridge-data");
-    assert.equal(services.bridge.ports[0].host_ip, "127.0.0.1");
-    assert.equal(services.bridge.environment.SQLITE_PATH, "/data/bridge.sqlite");
+    assert.equal(services[service].ports[0].host_ip, "127.0.0.1");
+    assert.equal(services[service].environment.SQLITE_PATH, "/data/bridge.sqlite");
   '
 
 chart=deploy/helm
+release=infomaniak-mcp-bridge
 host=mcp.example.com
 helm lint --strict "$chart" --set host="$host"
 out=$(mktemp -d)
 trap 'rm -f "$out"/*.tgz && rmdir "$out"' EXIT
 helm package "$chart" --destination "$out"
-sqlite=$(helm template bridge "$chart" --set host="$host")
-[[ $(helm template bridge "$out"/*.tgz --set host="$host") == "$sqlite" ]]
+sqlite=$(helm template "$release" "$chart" --set host="$host")
+[[ $(helm template "$release" "$out"/*.tgz --set host="$host") == "$sqlite" ]]
+[[ $(grep -Fxc '  name: "infomaniak-mcp-bridge"' <<< "$sqlite") == 2 ]]
+[[ $(grep -Fc 'name: "infomaniak-mcp-bridge-secrets"' <<< "$sqlite") == 3 ]]
 grep -q 'STORE: "sqlite"' <<< "$sqlite"
 grep -q 'SQLITE_PATH: "/data/bridge.sqlite"' <<< "$sqlite"
 grep -q 'type: Recreate' <<< "$sqlite"
 grep -q 'fsGroup: 1000' <<< "$sqlite"
 grep -q 'kind: PersistentVolumeClaim' <<< "$sqlite"
 grep -q 'storage: "128Mi"' <<< "$sqlite"
-larger=$(helm template bridge "$chart" --set host="$host" --set persistence.size=1Gi)
+larger=$(helm template "$release" "$chart" --set host="$host" --set persistence.size=1Gi)
 grep -q 'storage: "1Gi"' <<< "$larger"
 grep -q 'helm.sh/resource-policy: keep' <<< "$sqlite"
-grep -q 'claimName: "bridge-data"' <<< "$sqlite"
+grep -q 'claimName: "infomaniak-mcp-bridge-data"' <<< "$sqlite"
 [[ "$sqlite" != *REDIS_URL* ]]
 custom=$(helm template example "$chart" --set host="$host" \
   --set persistence.existingClaim=saved-data --set existingSecret=credentials)
@@ -42,18 +46,20 @@ grep -q 'claimName: "saved-data"' <<< "$custom"
 [[ $(grep -c 'name: "credentials"' <<< "$custom") == 3 ]]
 [[ "$custom" != *"kind: PersistentVolumeClaim"* ]]
 
-# Preserve the original Service selector, immutable Deployment selector and pod label.
+# Every release uses the same label scheme for the Service, Deployment and pods.
 redis=$(helm template bridge "$chart" --set host="$host" --set store=redis,replicaCount=2 \
   --set 'enabledServices={mail,calendar,contact,kchat,kdrive}' \
   --set kchatTeamName=example --set kdriveId=12345678 \
   --set ingress.enabled=true --set ingress.tlsSecretName=bridge-tls)
-[[ $(grep -cE '^ +app: infomaniak-mcp-bridge$' <<< "$redis") == 3 ]]
+[[ $(grep -Fc 'app.kubernetes.io/name: infomaniak-mcp-bridge' <<< "$redis") == 3 ]]
+[[ $(grep -Fc 'app.kubernetes.io/instance: "bridge"' <<< "$redis") == 3 ]]
+[[ $(grep -Fc 'app.kubernetes.io/instance: "infomaniak-mcp-bridge"' <<< "$sqlite") == 3 ]]
 grep -q 'STORE: "redis"' <<< "$redis"
 grep -q 'key: REDIS_URL' <<< "$redis"
 [[ "$redis" != *"kind: PersistentVolumeClaim"* && "$redis" != *"claimName:"* && "$redis" != *SQLITE_PATH* ]]
 
 expect_invalid() {
-  if helm template bridge "$chart" "$@" >/dev/null 2>&1; then
+  if helm template "$release" "$chart" "$@" >/dev/null 2>&1; then
     echo "Helm unexpectedly accepted: $*" >&2
     exit 1
   fi

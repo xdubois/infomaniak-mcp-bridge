@@ -26,9 +26,10 @@ local testing, use `PUBLIC_URL=http://localhost:3000` and `TRUST_PROXY=false`.
 docker compose --env-file .env -f deploy/compose.yaml up -d --wait
 ```
 
-The host port follows `PORT`. The container always listens on 3000 and keeps
-SQLite at `/data/bridge.sqlite` on the `bridge-data` volume. Use one bridge
-container with SQLite. For external Redis, set `STORE=redis` and `REDIS_URL`.
+The Compose service is named `infomaniak-mcp-bridge`. The host port follows
+`PORT`. The container listens on 3000 and keeps SQLite at `/data/bridge.sqlite`
+on the `bridge-data` volume. Use one bridge container with SQLite.
+For external Redis, set `STORE=redis` and `REDIS_URL`.
 
 Set `BRIDGE_IMAGE` in `.env` to override the pinned image. For upgrades, select
 the new tag, then run the same command with `--pull always` after `up`.
@@ -77,7 +78,7 @@ BRIDGE_ENCRYPTION_KEY=your-base64-key
 ```sh
 chmod 600 .env.helm
 kubectl create namespace infomaniak-mcp-bridge
-kubectl -n infomaniak-mcp-bridge create secret generic bridge-secrets --from-env-file=.env.helm
+kubectl -n infomaniak-mcp-bridge create secret generic infomaniak-mcp-bridge-secrets --from-env-file=.env.helm
 ```
 
 The default Secret name is `<release>-secrets`. Set `existingSecret` to use
@@ -85,18 +86,20 @@ another name, including a Secret managed by an external controller.
 
 ### Install from the Helm repository
 
-With your own ingress, route the host to Service `bridge` on port 80.
-The release name determines the Service and Deployment names.
+The release name determines the Service and Deployment names. With your own
+ingress, route the host to Service `infomaniak-mcp-bridge` on port 80.
 
 ```sh
-helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
-helm install bridge ik/infomaniak-mcp-bridge \
+helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
 ```
 
-Run `helm repo update ik` and `helm search repo ik/infomaniak-mcp-bridge --versions`
+`xdubois` is a local repository alias. If you already added the same URL
+under another name, use that name before the slash.
+Run `helm repo update xdubois` and `helm search repo xdubois/infomaniak-mcp-bridge --versions`
 to see available versions. Add `--version 0.2.1` to pin this chart release.
-To test a local checkout, replace `ik/infomaniak-mcp-bridge` with `deploy/helm`.
+To test a local checkout, replace `xdubois/infomaniak-mcp-bridge` with `deploy/helm`.
 
 ### SQLite storage
 
@@ -111,8 +114,9 @@ container needs write access as group 1000. The chart uses `Recreate` so
 the old pod stops before its replacement starts. Expect brief downtime during updates.
 
 Helm keeps the claim on uninstall. For a reinstall or a pre-existing PVC, set
-`--set persistence.existingClaim=bridge-data` and reuse the original encryption
-key. Protect the namespace and back up the data separately.
+`--set persistence.existingClaim=infomaniak-mcp-bridge-data` using the actual
+claim name and reuse the original encryption key. Protect the namespace and
+back up the data separately.
 
 ### External Redis
 
@@ -139,12 +143,12 @@ allowedEmailDomains: [example.com]
 ingress:
   enabled: true
   className: traefik
-  tlsSecretName: bridge-tls
+  tlsSecretName: infomaniak-mcp-bridge-tls
 ```
 
 See the [chart values reference](helm/README.md#values) for all settings and
 defaults. Configuration changes roll the pods automatically. After updating
-the external Secret, run `kubectl -n infomaniak-mcp-bridge rollout restart deployment/bridge`.
+the external Secret, run `kubectl -n infomaniak-mcp-bridge rollout restart deployment/infomaniak-mcp-bridge`.
 
 ## Check the installation
 
@@ -164,6 +168,16 @@ public URL. Connect your client to `https://mcp.example.com/mcp`.
 
 ## Migrating existing installations
 
+- **Kubernetes deployments named `bridge`** — The original manifests and
+  Helm releases named `bridge` on charts 0.1.0 and 0.2.0 use an immutable
+  selector that differs from the current chart. Install a new release named
+  `infomaniak-mcp-bridge` in the same namespace instead of upgrading in place.
+  Back up the data and encryption key, carry over the existing host and settings,
+  and set `existingSecret: bridge-secrets` to reuse the original Secret.
+  For Redis, set `store: redis` and keep the same database. For SQLite, stop
+  the previous writer first and set `persistence.existingClaim: bridge-data`
+  to reuse the original claim. Point the existing ingress at the new Service
+  on port 80 and verify the endpoints before retiring the old deployment.
 - **SQLite on chart 0.2.0** — The original default was `1Gi`. A live Helm
   upgrade using the new default keeps the current claim's requested size.
   For GitOps or offline rendering, set `persistence.size` to the existing
@@ -173,20 +187,14 @@ public URL. Connect your client to `https://mcp.example.com/mcp`.
   Helm upgrade, the chart reads the current ConfigMap's `STORE` and stops if
   it cannot determine the backend. GitOps tools that use `helm template` can
   render every sync as a fresh install. Explicitly set `store: redis` before
-  syncing to prevent a switch to SQLite. To upgrade with the same Helm values
-  after [adding the repository](#install-from-the-helm-repository), run
-
-  ```sh
-  helm repo update ik
-  helm upgrade bridge ik/infomaniak-mcp-bridge -n infomaniak-mcp-bridge \
-    --reset-then-reuse-values --set store=redis --wait
-  ```
-
+  syncing to prevent a switch to SQLite.
   Switching backends does not transfer enrolled users, tokens or sessions.
   Back up the store and encryption key before any migration.
-- **Root Compose file** — Keep your original `.env`, encryption key and project
-  name. The new file defaults to `infomaniak-mcp-bridge`, so the standard
-  checkout reuses `infomaniak-mcp-bridge_bridge-data`. If your old checkout
+- **Compose service named `bridge`** — Run `docker compose down` with the old
+  file before starting the renamed service. Keep your original `.env`,
+  encryption key and project name. The default project name is
+  `infomaniak-mcp-bridge`, so the standard checkout reuses the volume
+  `infomaniak-mcp-bridge_bridge-data`. If your old checkout
   used another name, pass `-p <old-project>` to each Compose command. Check
   `docker compose ls` and `docker volume ls` before switching. Review
   `TRUST_PROXY`, which now follows your environment. Avoid `down -v`, which
@@ -201,26 +209,4 @@ public URL. Connect your client to `https://mcp.example.com/mcp`.
     bridge-data:
       external: true
       name: bridge-data
-  ```
-
-- **Previous Kubernetes manifests** — Keep the namespace, Redis database,
-  `bridge-secrets` Secret and existing ingress. Use release name `bridge` to
-  preserve the Service, Deployment, selector and `bridge-config` names. Copy
-  your existing host, service list, proxy settings and other overrides into
-  a values file with `store: redis`. Check the rendered changes before transferring ownership.
-
-  ```sh
-  helm template bridge deploy/helm -n infomaniak-mcp-bridge -f my-values.yaml \
-    | kubectl -n infomaniak-mcp-bridge diff -f -
-  ```
-
-  For resources previously applied by hand, use a Helm version supporting
-  `--take-ownership` and add it to the first install only. Verify the three
-  resources belong to this bridge and are free of other release or GitOps
-  management. Helm will manage their lifecycle, including deletion on uninstall.
-  The external Secret and namespace remain outside the chart.
-
-  ```sh
-  helm upgrade --install bridge deploy/helm -n infomaniak-mcp-bridge \
-    -f my-values.yaml --take-ownership --wait
   ```

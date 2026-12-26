@@ -44,7 +44,7 @@ jobs:
 
           helm package deploy/helm
           archive="infomaniak-mcp-bridge-$version.tgz"
-          helm template bridge "$archive" --set host=mcp.example.com >/dev/null
+          helm template infomaniak-mcp-bridge "$archive" --set host=mcp.example.com >/dev/null
           sha256sum "$archive" > "$archive.sha256"
 
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -54,11 +54,12 @@ jobs:
           [Create the namespace and Secret]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#kubernetes-with-helm) first, then replace the example hostname and configure HTTPS.
 
           ~~~sh
-          helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
-          helm install bridge ik/infomaniak-mcp-bridge --version $version --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
+          helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+          helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \\
+            --version $version --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
           ~~~
 
-          For multiple replicas, set **store=redis** and include **REDIS_URL** in the Secret. For GitOps upgrades from 0.1.0, explicitly set **store=redis** before syncing.
+          For multiple replicas, set **store=redis** and include **REDIS_URL** in the Secret. If your existing release is named **bridge**, read the migration guide before upgrading.
 
           [Chart values]($repo/blob/$GITHUB_REF_NAME/deploy/helm/values.yaml) · [Migration guide]($repo/blob/$GITHUB_REF_NAME/deploy/README.md#migrating-existing-installations)
           EOF

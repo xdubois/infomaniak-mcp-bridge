@@ -88,12 +88,12 @@ Forward the entire HTTPS hostname to `127.0.0.1:3000` from your host's reverse p
 The [Helm chart](https://xdubois.github.io/infomaniak-mcp-bridge/) runs one replica with persistent SQLite by default. [Create the namespace and Secret](deploy/README.md#kubernetes-with-helm) first, then install with your public hostname.
 
 ```sh
-helm repo add ik https://xdubois.github.io/infomaniak-mcp-bridge/
-helm install bridge ik/infomaniak-mcp-bridge \
+helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
+helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge --set host=mcp.example.com --wait
 ```
 
-Route HTTPS traffic for that host to Service `bridge` on port 80, or enable the chart's optional TLS Ingress. For multiple replicas, [configure external Redis](deploy/README.md#external-redis). See the [chart values reference](deploy/helm/README.md#values) for all settings and defaults.
+Route HTTPS traffic for that host to Service `infomaniak-mcp-bridge` on port 80, or enable the chart's optional TLS Ingress. For multiple replicas, [configure external Redis](deploy/README.md#external-redis). See the [chart values reference](deploy/helm/README.md#values) for all settings and defaults.
 
 #### Option C: Local development (Node.js ≥ 24.24.0)
 

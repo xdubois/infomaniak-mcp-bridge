@@ -2,7 +2,7 @@
 name: infomaniak-mcp-bridge
 
 services:
-  bridge:
+  infomaniak-mcp-bridge:
     image: ${BRIDGE_IMAGE:-ghcr.io/xdubois/infomaniak-mcp-bridge:0.2.1}
     init: true
     restart: unless-stopped
