@@ -1,0 +1,82 @@
+name: MCP Registry
+
+on:
+  pull_request:
+    paths:
+      - "server.json"
+      - "Dockerfile"
+      - "package.json"
+      - ".github/workflows/mcp-registry.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified image to the official MCP Registry
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check MCP Registry metadata
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check registry identity and application version
+        run: |
+          set -euo pipefail
+          jq -e --arg version "$(jq -r .version package.json)" '
+            .version == $version and
+            .name == "io.github.xdubois/infomaniak-mcp-bridge" and
+            .packages[0].identifier == "ghcr.io/xdubois/infomaniak-mcp-bridge:main"
+          ' server.json
+          grep -Fx "LABEL io.modelcontextprotocol.server.name=\"$(jq -r .name server.json)\"" Dockerfile
+
+  registry:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'xdubois/infomaniak-mcp-bridge'
+    runs-on: ubuntu-24.04
+    concurrency: mcp-registry
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Pin the multi-architecture image built by docker.yml
+        run: |
+          set -euo pipefail
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          digest=$(docker buildx imagetools inspect "$image:sha-${GITHUB_SHA:0:7}" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          ref="$image@$digest"
+          docker buildx imagetools inspect "$ref" --format '{{json .Image}}' |
+            jq -e --arg name "$(jq -r .name server.json)" --arg sha "$GITHUB_SHA" '
+              [."linux/amd64", ."linux/arm64"] | all(.[];
+                .config.Labels["io.modelcontextprotocol.server.name"] == $name and
+                .config.Labels["org.opencontainers.image.revision"] == $sha)
+            '
+          jq --arg ref "$ref" '.packages[0].identifier = $ref' server.json > "$RUNNER_TEMP/server.json"
+          echo "Verified $ref"
+      - name: Verify the publisher and validate the pinned manifest
+        working-directory: ${{ runner.temp }}
+        env:
+          PUBLISHER_VERSION: v1.8.43
+          PUBLISHER_SHA256: e648d3fb336d7d80e3a4b3e4cdf34fd3af0aeec7c97f5e3d31ef38ef5f59b4e1
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate server.json
+      - name: Publish with GitHub OIDC
+        if: inputs.publish
+        working-directory: ${{ runner.temp }}
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing server.json

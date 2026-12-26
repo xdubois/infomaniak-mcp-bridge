@@ -69,6 +69,15 @@ For local testing, that's `http://localhost:3000/auth/infomaniak/callback`. Copy
 
 Pre-built multi-arch (`linux/amd64`, `linux/arm64`) images are published on GitHub Container Registry at **`ghcr.io/xdubois/infomaniak-mcp-bridge`**.
 
+For cloud clients such as claude.ai, use Compose or Helm with a public HTTPS hostname.
+
+For a local client that can launch Docker packages over Streamable HTTP, the
+[MCP Registry configuration](server.json) exposes `http://localhost:3000/mcp` on loopback.
+Register the localhost callback above and supply `INFOMANIAK_CLIENT_ID`,
+`INFOMANIAK_CLIENT_SECRET` and `BRIDGE_ENCRYPTION_KEY` when prompted.
+Generate the key once with `openssl rand -base64 32` and reuse it whenever
+you use the same `infomaniak-mcp-bridge-local` Docker volume.
+
 If you're upgrading an existing installation, read the [migration guide](deploy/README.md#migrating-existing-installations) first.
 
 #### Option A — Docker Compose on one server
