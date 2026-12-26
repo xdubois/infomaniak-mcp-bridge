@@ -77,7 +77,7 @@ copies separate so the bridge can upgrade without overriding upstream dependenci
 
 CI publishes `ghcr.io/xdubois/infomaniak-mcp-bridge` (`0.2.1`, `0.2`, `latest`, `main`,
 `sha-*`). A private instance runs on Kubernetes with Redis. For a release, update the
-npm version, the default image in `deploy/compose.yaml` and `appVersion` in
+npm version, `version` in `server.json`, the default image in `deploy/compose.yaml` and `appVersion` in
 `deploy/helm/Chart.yaml`. Push the `vX.Y.Z` tag, verify the CI image build and then
 create the GitHub release from the tag. Charts have their own version. Bump
 `version` in Chart.yaml for each chart release. Once the referenced image is
@@ -86,6 +86,12 @@ publishes the archive and checksum, then rebuilds the GitHub Pages index
 from the published archives. A manual run on main rebuilds only the index.
 Verify with `helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/`
 and `helm search repo xdubois/infomaniak-mcp-bridge --versions`.
+
+After each successful Docker push on `main`, the **MCP Registry** workflow
+publishes new versions from `server.json` using GitHub OIDC. It verifies both
+platforms and pins the build's multi-architecture digest in the published copy.
+Existing versions keep their original digest. A manual run on `main` validates
+the current build by default. Enable `publish` to retry an unpublished version.
 
 The 2026-09-28 benchmarks supported keeping child processes for roughly 20 users.
 The in-process and worker variants would introduce dependencies on upstream internals.

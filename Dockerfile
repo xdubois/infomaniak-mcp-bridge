@@ -10,6 +10,7 @@ COPY src ./src
 RUN npm run build
 
 FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+LABEL io.modelcontextprotocol.server.name="io.github.xdubois/infomaniak-mcp-bridge"
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
