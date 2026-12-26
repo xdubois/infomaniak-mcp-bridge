@@ -4,31 +4,139 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Infomaniak MCP Bridge · Helm repository</title>
 <style>
-  body { font: 1.05rem/1.6 system-ui, sans-serif; margin: 10vh auto; padding: 0 1.4rem; max-width: 46rem; color: #182e39; }
-  header { color: #08695e; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; font-size: .82rem; }
-  h1 { line-height: 1.15; margin: .4em 0 .8em; letter-spacing: -.03em; }
+  * { box-sizing: border-box; }
+  body { font: 1rem/1.55 system-ui, sans-serif; margin: 0 auto; padding: 0 5% 4rem; max-width: 74rem; color: #182e39; }
+  header, nav, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; }
+  header, .tools { justify-content: space-between; }
+  header { padding: 1.4rem 0; border-bottom: 1px solid #d9e2e5; font-size: .9rem; }
+  header strong { color: #08695e; letter-spacing: .1em; text-transform: uppercase; font-size: .8rem; }
+  h1, h2 { letter-spacing: -.035em; line-height: 1.15; margin: 2rem 0 .7rem; }
+  h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+  h2 { font-size: 1.6rem; }
+  h2 small { font-size: .83rem; vertical-align: middle; letter-spacing: 0; background: #def5ef; color: #006552; border-radius: 1rem; padding: .23rem .65rem; }
   a { color: #04665c; text-underline-offset: .18em; }
-  pre { background: #132e37; color: #f1fffb; padding: 1.3rem; border-radius: .6rem; overflow-x: auto; font-size: .92rem; }
-  nav { margin-top: 2rem; border-top: 1px solid #d9e2e5; padding-top: 1rem; display: flex; flex-wrap: wrap; gap: 1.2rem; }
+  a:hover { color: #003a34; }
+  p { margin: .65rem 0; }
+  code { font: .92em/1.55 ui-monospace, monospace; overflow-wrap: anywhere; }
+  pre { background: #132e37; color: #f1fffb; padding: 1.25rem; border-radius: .6rem; overflow: auto; }
+  section { margin-top: 2.2rem; border-top: 1px solid #d9e2e5; padding-top: 1.5rem; display: grid; grid-template-columns: auto 1fr; align-items: center; }
+  section h2 { grid-area: 1 / 1; margin: .35rem 0; }
+  section p, section pre, table { grid-column: 1 / -1; min-width: 0; }
+  .tools { grid-area: 1 / 2; justify-self: end; font-size: .9rem; }
+  input { font: inherit; color: inherit; border: 1px solid #9bb1b7; border-radius: .4rem; padding: .5rem .8rem; width: 15rem; max-width: 100%; }
+  input:focus { outline: 2px solid #087567; outline-offset: 1px; }
+  table { table-layout: fixed; width: 100%; margin-top: 1.6rem; border-collapse: collapse; font-size: .92rem; }
+  caption { background: #eaf5f3; color: #11584f; padding: .65rem .85rem; text-align: left; font-weight: 650; border-radius: .45rem .45rem 0 0; font-size: 1.02rem; }
+  th, td { text-align: left; vertical-align: top; padding: .8rem; border-bottom: 1px solid #d9e2e5; overflow-wrap: anywhere; }
+  thead th, th small { font-size: .8rem; color: #506871; }
+  thead th { padding-block: .5rem; }
+  thead th:first-child { width: 29%; }
+  thead th:nth-child(2) { width: 21%; }
+  th small { display: block; font-weight: 400; }
+  td strong { color: #975114; }
+  tbody tr:hover { background: #f8fbfb; }
+  @media (max-width: 50rem) {
+    section { grid-template-columns: 100%; }
+    .tools { grid-area: 2 / 1; justify-self: stretch; margin: .7rem 0; }
+    thead { display: none; }
+    tbody, tr, th, td { display: block; }
+    tr { padding: .8rem .4rem; border-bottom: 1px solid #d9e2e5; }
+    th, td { border: none; padding: .15rem 0; }
+    th small { display: inline; margin-left: .65rem; }
+    td:first-of-type::before { content: "Default "; color: #506871; font-size: .85rem; }
+  }
+  [hidden] { display: none; }
 </style>
+<header>
+  <strong>Helm repository</strong>
+  <nav>
+    <a href="#values">Chart values</a>
+    <a href="https://xdubois.github.io/infomaniak-mcp-bridge/index.yaml">Chart index</a>
+    <a href="https://github.com/xdubois/infomaniak-mcp-bridge/releases">Releases</a>
+    <a href="https://github.com/xdubois/infomaniak-mcp-bridge">GitHub</a>
+  </nav>
+</header>
 <main>
-  <header>Helm repository</header>
   <h1>Infomaniak MCP Bridge</h1>
-  <p>Connect MCP clients to kSuite through a self-hosted HTTPS endpoint.
-    This is an unofficial community project.</p>
-  <p><a href="https://github.com/xdubois/infomaniak-mcp-bridge/blob/@CHART_TAG@/deploy/README.md#kubernetes-with-helm">Create the namespace and Secret</a>
-    first. Replace the example hostname with your own and route HTTPS traffic to the bridge.</p>
+  <p>Connect MCP clients to kSuite through a self-hosted HTTPS endpoint. This is an unofficial community project.</p>
+  <h2>Install</h2>
+  <p><a href="../README.md#kubernetes-with-helm">Create the namespace and Secret</a> first.
+    Replace the example hostname with your own and route HTTPS traffic to the bridge.</p>
   <pre><code>helm repo add xdubois https://xdubois.github.io/infomaniak-mcp-bridge/
 helm install infomaniak-mcp-bridge xdubois/infomaniak-mcp-bridge \
   --namespace infomaniak-mcp-bridge \
   --set host=mcp.example.com --wait</code></pre>
   <p>The default installation uses one replica and a persistent SQLite volume.
     For multiple replicas, set <code>store=redis</code> and add <code>REDIS_URL</code> to the Secret.</p>
-  <nav>
-    <a href="https://github.com/xdubois/infomaniak-mcp-bridge/blob/@CHART_TAG@/deploy/helm/README.md#values">Chart values</a>
-    <a href="index.yaml">Chart index</a>
-    <a href="https://github.com/xdubois/infomaniak-mcp-bridge/releases">Releases</a>
-    <a href="https://github.com/xdubois/infomaniak-mcp-bridge">Source on GitHub</a>
-  </nav>
+  <section id="values">
+    <div class="tools">
+      <a href="../helm/values.yaml" download>Download values.yaml</a>
+      <input hidden type="search" aria-label="Filter chart values" placeholder="Filter chart values…">
+    </div>
+    <!-- Refresh from the chart README with python3 deploy/helm-repo/render.py -->
+<!-- BEGIN chart values -->
+<h2>Chart values <small>v0.2.1</small></h2>
+<table><caption>Deployment and storage</caption>
+<thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>host</code><small>string</small></th><td><code>""</code></td><td><strong>Required.</strong> Public DNS name for OAuth, MCP discovery and optional Ingress, e.g. <code>mcp.example.com</code>.</td></tr>
+<tr><th scope="row"><code>replicaCount</code><small>int</small></th><td><code>1</code></td><td>Number of bridge pods. SQLite requires exactly one.</td></tr>
+<tr><th scope="row"><code>existingSecret</code><small>string</small></th><td><code>""</code></td><td>Name of the credentials Secret in the release namespace. Empty selects <code>&lt;release&gt;-secrets</code>.</td></tr>
+<tr><th scope="row"><code>store</code><small>string</small></th><td><code>""</code></td><td>Choose <code>sqlite</code> or <code>redis</code>. Empty selects SQLite on install and reads the current store from the ConfigMap on a live Helm upgrade.</td></tr>
+<tr><th scope="row"><code>persistence.size</code><small>string</small></th><td><code>"128Mi"</code></td><td>Storage request for a new SQLite claim. The default preserves the current request on live upgrades.</td></tr>
+<tr><th scope="row"><code>persistence.storageClassName</code><small>string</small></th><td><code>""</code></td><td>Storage class for a new claim. Empty uses the cluster default.</td></tr>
+<tr><th scope="row"><code>persistence.existingClaim</code><small>string</small></th><td><code>""</code></td><td>Mount an existing PVC instead of creating <code>&lt;release&gt;-data</code>. The chart then ignores size and storage class.</td></tr>
+</tbody></table>
+<table><caption>Services and access</caption>
+<thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>enabledServices</code><small>list</small></th><td><code>["mail","calendar"]</code></td><td>Enable one or more of <code>mail</code>, <code>calendar</code>, <code>contact</code>, <code>kchat</code> and <code>kdrive</code>.</td></tr>
+<tr><th scope="row"><code>kchatTeamName</code><small>string</small></th><td><code>""</code></td><td>Required for <code>kchat</code>. Team subdomain shared by all users.</td></tr>
+<tr><th scope="row"><code>kdriveId</code><small>string</small></th><td><code>""</code></td><td>Required for <code>kdrive</code>. Positive numeric drive ID shared by all users, e.g. <code>"123456"</code>.</td></tr>
+<tr><th scope="row"><code>allowedEmailDomains</code><small>list</small></th><td><code>[]</code></td><td>Exact email domains allowed to sign in. Empty adds no domain restriction.</td></tr>
+<tr><th scope="row"><code>trustProxy</code><small>string</small></th><td><code>"1"</code></td><td>Trusted proxy hop count or comma-separated CIDRs for client IP detection. Use <code>"false"</code> for direct connections.</td></tr>
+</tbody></table>
+<table><caption>HTTPS and Ingress</caption>
+<thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>ingress.enabled</code><small>bool</small></th><td><code>false</code></td><td>Create a TLS Ingress for <code>host</code>. When disabled, route HTTPS through your own proxy.</td></tr>
+<tr><th scope="row"><code>ingress.className</code><small>string</small></th><td><code>""</code></td><td>Ingress class name, e.g. <code>traefik</code>. Empty omits the field.</td></tr>
+<tr><th scope="row"><code>ingress.annotations</code><small>object</small></th><td><code>{}</code></td><td>Annotations for the Ingress controller or certificate manager.</td></tr>
+<tr><th scope="row"><code>ingress.tlsSecretName</code><small>string</small></th><td><code>""</code></td><td>Required when Ingress is enabled. Name of the TLS Secret for <code>host</code>.</td></tr>
+</tbody></table>
+<table><caption>Image and resources</caption>
+<thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>image.repository</code><small>string</small></th><td><code>"ghcr.io/xdubois/infomaniak-mcp-bridge"</code></td><td>Bridge container image repository.</td></tr>
+<tr><th scope="row"><code>image.tag</code><small>string</small></th><td><code>""</code></td><td>Image tag override. Empty uses the chart's <code>appVersion</code>.</td></tr>
+<tr><th scope="row"><code>image.pullPolicy</code><small>string</small></th><td><code>"IfNotPresent"</code></td><td>Image pull policy. Also accepts <code>Always</code> or <code>Never</code>.</td></tr>
+<tr><th scope="row"><code>imagePullSecrets</code><small>list</small></th><td><code>[]</code></td><td>Registry credential references, e.g. <code>[{name: registry-auth}]</code>.</td></tr>
+<tr><th scope="row"><code>resources.requests.cpu</code><small>string</small></th><td><code>"100m"</code></td><td>CPU request for each bridge container.</td></tr>
+<tr><th scope="row"><code>resources.requests.memory</code><small>string</small></th><td><code>"256Mi"</code></td><td>Memory request for each bridge container.</td></tr>
+<tr><th scope="row"><code>resources.limits.memory</code><small>string</small></th><td><code>"2Gi"</code></td><td>Memory limit including all child server processes in the container.</td></tr>
+<tr><th scope="row"><code>maxProcesses</code><small>int</small></th><td><code>20</code></td><td>Maximum number of pooled upstream server processes per replica.</td></tr>
+<tr><th scope="row"><code>processIdleTtl</code><small>int</small></th><td><code>600</code></td><td>Seconds before an idle upstream process is stopped (10 minutes).</td></tr>
+</tbody></table>
+<table><caption>OAuth lifetimes</caption>
+<thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead><tbody>
+<tr><th scope="row"><code>accessTokenTtl</code><small>int</small></th><td><code>3600</code></td><td>Access token lifetime in seconds (1 hour).</td></tr>
+<tr><th scope="row"><code>refreshTokenTtl</code><small>int</small></th><td><code>2592000</code></td><td>Refresh token lifetime in seconds (30 days).</td></tr>
+<tr><th scope="row"><code>clientTtl</code><small>int</small></th><td><code>7776000</code></td><td>Client registration lifetime in seconds (90 days), renewed on token issuance. The bridge enforces a minimum of <code>refreshTokenTtl</code>.</td></tr>
+</tbody></table>
+<!-- END chart values -->
+    <p role="status" hidden>No matching values. Try another search.</p>
+  </section>
 </main>
+<script>
+  const filter = document.querySelector('input[type=search]');
+  const tables = document.querySelectorAll('#values table');
+  filter.hidden = !tables.length;
+  filter.addEventListener('input', () => {
+    const query = filter.value.trim().toLowerCase();
+    for (const table of tables) {
+      const matchesGroup = table.caption.textContent.toLowerCase().includes(query);
+      for (const row of table.tBodies[0].rows) {
+        row.hidden = !matchesGroup && !row.textContent.toLowerCase().includes(query);
+      }
+      table.hidden = !table.querySelector('tbody tr:not([hidden])');
+    }
+    document.querySelector('[role=status]').hidden = !!document.querySelector('table:not([hidden])');
+  });
+</script>
 </html>

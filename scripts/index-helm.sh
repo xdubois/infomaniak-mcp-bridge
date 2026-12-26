@@ -31,4 +31,8 @@ while read -r tag; do
 done < "$tmp/tags"
 test -s "$site/index.yaml"
 latest=$(tail -1 "$tmp/tags")
-sed "s/@CHART_TAG@/$latest/g" "$(dirname "$0")/../deploy/helm-repo/index.html" > "$site/index.html"
+chart="$tmp/$latest/infomaniak-mcp-bridge-${latest#helm-v}.tgz"
+helm show values "$chart" > "$site/values.yaml"
+python3 "$(dirname "$0")/../deploy/helm-repo/render.py" "$chart" |
+  sed -e 's|href="../helm/values.yaml"|href="values.yaml"|' \
+      -e "s|href=\"../README.md|href=\"https://github.com/$repo/blob/$latest/deploy/README.md|" > "$site/index.html"

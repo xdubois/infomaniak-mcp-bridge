@@ -25,6 +25,10 @@ helm lint --strict "$chart" --set host="$host"
 out=$(mktemp -d)
 trap 'rm -f "$out"/*.tgz && rmdir "$out"' EXIT
 helm package "$chart" --destination "$out"
+if ! python3 deploy/helm-repo/render.py "$out"/*.tgz | diff -u deploy/helm-repo/index.html -; then
+  echo "Check the chart README and run python3 deploy/helm-repo/render.py to refresh the values table." >&2
+  exit 1
+fi
 sqlite=$(helm template "$release" "$chart" --set host="$host")
 [[ $(helm template "$release" "$out"/*.tgz --set host="$host") == "$sqlite" ]]
 [[ $(grep -Fxc '  name: "infomaniak-mcp-bridge"' <<< "$sqlite") == 2 ]]
