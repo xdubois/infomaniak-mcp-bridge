@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - run: bash scripts/check-deploy.sh
@@ -24,7 +24,7 @@ jobs:
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/helm-v')
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
@@ -73,7 +73,7 @@ jobs:
       !cancelled() && needs.check.result == 'success' &&
       (needs.publish.result == 'success' ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     concurrency: helm-pages
     permissions:
       contents: read
