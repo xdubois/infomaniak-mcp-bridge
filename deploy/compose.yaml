@@ -1,0 +1,39 @@
+# Keep the original project name and SQLite volume when moving from the repo root.
+name: infomaniak-mcp-bridge
+
+services:
+  bridge:
+    image: ${BRIDGE_IMAGE:-ghcr.io/xdubois/infomaniak-mcp-bridge:0.2.1}
+    init: true
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?Set the public origin of the bridge}
+      PORT: "3000"
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      INFOMANIAK_CLIENT_ID: ${INFOMANIAK_CLIENT_ID:?Set the OAuth client ID}
+      INFOMANIAK_CLIENT_SECRET: ${INFOMANIAK_CLIENT_SECRET:?Set the OAuth client secret}
+      BRIDGE_ENCRYPTION_KEY: ${BRIDGE_ENCRYPTION_KEY:?Set the bridge encryption key}
+      STORE: ${STORE:-sqlite}
+      SQLITE_PATH: /data/bridge.sqlite
+      REDIS_URL: ${REDIS_URL:-}
+      ENABLED_SERVICES: ${ENABLED_SERVICES:-mail,calendar}
+      KCHAT_TEAM_NAME: ${KCHAT_TEAM_NAME:-}
+      KDRIVE_ID: ${KDRIVE_ID:-}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
+      MAX_PROCESSES: ${MAX_PROCESSES:-20}
+      PROCESS_IDLE_TTL: ${PROCESS_IDLE_TTL:-600}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-3600}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-2592000}
+      CLIENT_TTL: ${CLIENT_TTL:-7776000}
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    volumes:
+      - bridge-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+
+volumes:
+  bridge-data:

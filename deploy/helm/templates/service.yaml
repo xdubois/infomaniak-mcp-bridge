@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name | quote }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infomaniak-mcp-bridge.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

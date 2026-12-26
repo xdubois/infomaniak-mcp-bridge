@@ -1,0 +1,49 @@
+# Public DNS name only. The OAuth origin and optional Ingress use this same host.
+host: ""
+replicaCount: 1
+
+image:
+  repository: ghcr.io/xdubois/infomaniak-mcp-bridge
+  tag: "" # Defaults to Chart.appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Pre-create this Secret with INFOMANIAK_CLIENT_ID, INFOMANIAK_CLIENT_SECRET
+# and BRIDGE_ENCRYPTION_KEY. Redis also requires REDIS_URL.
+# Defaults to <release>-secrets. Keep the credentials out of Helm values.
+existingSecret: ""
+
+# Empty selects SQLite on install and keeps the live ConfigMap's store on
+# Helm upgrades. Set "sqlite" or "redis" explicitly for GitOps and migrations.
+store: ""
+
+# SQLite only. One replica, one writable volume. The chart keeps its PVC
+# on uninstall. Use existingClaim to reuse it or supply a pre-created PVC.
+persistence:
+  size: 128Mi # Default for new claims. Live upgrades keep the existing request.
+  storageClassName: "" # Empty uses the cluster's default StorageClass
+  existingClaim: ""
+
+enabledServices: [mail, calendar]
+kchatTeamName: ""
+kdriveId: ""
+allowedEmailDomains: []
+trustProxy: "1" # Number of trusted proxy hops, or a comma-separated list of CIDRs
+maxProcesses: 20
+processIdleTtl: 600
+accessTokenTtl: 3600
+refreshTokenTtl: 2592000
+clientTtl: 7776000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tlsSecretName: "" # Required when enabled
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 2Gi
